@@ -28,6 +28,7 @@ try {
 $usernameFilter = trim((string) ($_GET['username'] ?? ''));
 $resultFilter = (string) ($_GET['result'] ?? 'all');
 $periodFilter = (string) ($_GET['period'] ?? '24h');
+$actionFilter = trim((string) ($_GET['action'] ?? ''));
 $serverIpFilter = trim((string) ($_GET['server_ip'] ?? ''));
 $limit = (int) ($_GET['limit'] ?? 5000);
 if ($limit <= 0) {
@@ -80,6 +81,7 @@ $logRepository = new AuthLogRepository($db);
 $logs = $logRepository->findRecent(
     $usernameFilter !== '' ? $usernameFilter : null,
     $successFilter,
+    $actionFilter !== '' ? $actionFilter : null,
     $since,
     $serverIpFilter !== '' ? $serverIpFilter : null,
     $limit,

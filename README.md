@@ -67,7 +67,7 @@ Accessible at `public/admin/login.php`:
 - Configure per-user IP allowlists (one IP per line, optional)
 - Maintain per-user permission sets (`action,path`). Prefix the path with `~` to treat it as a regular expression.
 - Toggle anonymous login support (allows empty username/`any` without password)
-- Inspect paginated MediaMTX auth attempts, filter by user/status/time/server IP, export to CSV, and purge old entries
+- Inspect paginated MediaMTX auth attempts, filter by user/status/action/time/server IP, export to CSV, and purge old entries
 
 All dashboard actions require valid CSRF tokens, HTTPS can be enforced, and sessions are fingerprinted to mitigate hijacking.
 

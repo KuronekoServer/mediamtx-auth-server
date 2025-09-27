@@ -77,6 +77,7 @@ final class AuthLogRepository
     public function findRecent(
         ?string $usernameFilter,
         ?bool $successFilter,
+        ?string $actionFilter,
         ?DateTimeImmutable $since,
         ?string $gatewayIpFilter,
         int $limit = 200,
@@ -94,6 +95,11 @@ final class AuthLogRepository
         if ($successFilter !== null) {
             $conditions[] = 'success = :success';
             $params[':success'] = $successFilter ? 1 : 0;
+        }
+
+        if ($actionFilter !== null && $actionFilter !== '') {
+            $conditions[] = 'action LIKE :action';
+            $params[':action'] = '%' . $actionFilter . '%';
         }
 
         if ($since !== null) {
@@ -134,6 +140,7 @@ final class AuthLogRepository
     public function countByFilters(
         ?string $usernameFilter,
         ?bool $successFilter,
+        ?string $actionFilter,
         ?DateTimeImmutable $since,
         ?string $gatewayIpFilter
     ): int {
@@ -148,6 +155,11 @@ final class AuthLogRepository
         if ($successFilter !== null) {
             $conditions[] = 'success = :success';
             $params[':success'] = $successFilter ? 1 : 0;
+        }
+
+        if ($actionFilter !== null && $actionFilter !== '') {
+            $conditions[] = 'action LIKE :action';
+            $params[':action'] = '%' . $actionFilter . '%';
         }
 
         if ($since !== null) {

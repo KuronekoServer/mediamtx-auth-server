@@ -33,6 +33,7 @@ unset($_SESSION['flash_success'], $_SESSION['flash_error']);
 $usernameFilter = trim((string) ($_GET['username'] ?? ''));
 $resultFilter = (string) ($_GET['result'] ?? 'all');
 $periodFilter = (string) ($_GET['period'] ?? '24h');
+$actionFilter = trim((string) ($_GET['action'] ?? ''));
 $serverIpFilter = trim((string) ($_GET['server_ip'] ?? ''));
 $page = max(1, (int) ($_GET['page'] ?? 1));
 
@@ -66,6 +67,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'username' => (string) ($_POST['filter_username'] ?? ''),
                     'result' => (string) ($_POST['filter_result'] ?? 'all'),
                     'period' => (string) ($_POST['filter_period'] ?? '24h'),
+                    'action' => (string) ($_POST['filter_action'] ?? ''),
                     'server_ip' => (string) ($_POST['filter_server_ip'] ?? ''),
                 ], static fn($value) => $value !== '' && $value !== 'all'));
                 $redirect = 'logs.php' . ($query !== '' ? '?' . $query : '');
@@ -115,6 +117,7 @@ $perPage = 50;
 $totalCount = $logRepository->countByFilters(
     $usernameFilter !== '' ? $usernameFilter : null,
     $successFilter,
+    $actionFilter !== '' ? $actionFilter : null,
     $since,
     $serverIpFilter !== '' ? $serverIpFilter : null
 );
@@ -128,6 +131,7 @@ $offset = ($page - 1) * $perPage;
 $logs = $logRepository->findRecent(
     $usernameFilter !== '' ? $usernameFilter : null,
     $successFilter,
+    $actionFilter !== '' ? $actionFilter : null,
     $since,
     $serverIpFilter !== '' ? $serverIpFilter : null,
     $perPage,
@@ -160,6 +164,10 @@ ob_start();
         <div class="filters__field">
             <label for="filter_username">ユーザー名フィルター</label>
             <input type="text" id="filter_username" name="username" value="<?= htmlspecialchars($usernameFilter, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
+        </div>
+        <div class="filters__field">
+            <label for="filter_action">Action</label>
+            <input type="text" id="filter_action" name="action" value="<?= htmlspecialchars($actionFilter, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" placeholder="例) publish">
         </div>
         <div class="filters__field">
             <label for="filter_result">結果</label>
@@ -198,6 +206,7 @@ ob_start();
         <input type="hidden" name="username" value="<?= htmlspecialchars($usernameFilter, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
         <input type="hidden" name="result" value="<?= htmlspecialchars($resultFilter, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
         <input type="hidden" name="period" value="<?= htmlspecialchars($periodFilter, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
+        <input type="hidden" name="action" value="<?= htmlspecialchars($actionFilter, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
         <input type="hidden" name="server_ip" value="<?= htmlspecialchars($serverIpFilter, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
         <div class="filters__field">
             <label for="export_limit">最大件数</label>
@@ -213,12 +222,13 @@ ob_start();
         </div>
     </form>
     <form method="post" class="filters filters--compact" autocomplete="off" style="margin-bottom: 16px;">
-    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
         <input type="hidden" name="filter_username" value="<?= htmlspecialchars($usernameFilter, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
         <input type="hidden" name="filter_result" value="<?= htmlspecialchars($resultFilter, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
         <input type="hidden" name="filter_period" value="<?= htmlspecialchars($periodFilter, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
-    <input type="hidden" name="filter_server_ip" value="<?= htmlspecialchars($serverIpFilter, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
-    <input type="hidden" name="page" value="<?= htmlspecialchars((string) $page, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
+        <input type="hidden" name="filter_action" value="<?= htmlspecialchars($actionFilter, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
+        <input type="hidden" name="filter_server_ip" value="<?= htmlspecialchars($serverIpFilter, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
+        <input type="hidden" name="page" value="<?= htmlspecialchars((string) $page, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
         <input type="hidden" name="action" value="purge_logs">
         <div class="filters__field">
             <label for="purge_days">古いログを削除</label>
@@ -342,6 +352,7 @@ ob_start();
                 'username' => $usernameFilter,
                 'result' => $resultFilter,
                 'period' => $periodFilter,
+                'action' => $actionFilter,
                 'server_ip' => $serverIpFilter,
             ];
             $buildPageUrl = static function (int $targetPage) use ($queryBase): string {
