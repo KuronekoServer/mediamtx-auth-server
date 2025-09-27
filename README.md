@@ -7,6 +7,7 @@ A hardened HTTP authentication server and administration dashboard for [MediaMTX
 - ✅ **Separate authentication domains** for MediaMTX clients and dashboard administrators
 - ✅ **MariaDB-backed** user, IP allowlist, and permission management
 - ✅ **Browser dashboard** to create/update/delete MediaMTX credentials
+- ✅ **Built-in auth log viewer** with filtering, pagination, CSV export, and pruning tools
 - ✅ **CSRF/session protection** and strict HTTP security headers on every request
 - ✅ Step-by-step **`setup.php` installer** for rental/shared servers
 - ✅ Compatible with MediaMTX `authMethod: http`
@@ -66,6 +67,7 @@ Accessible at `public/admin/login.php`:
 - Configure per-user IP allowlists (one IP per line, optional)
 - Maintain per-user permission sets (`action,path`). Prefix the path with `~` to treat it as a regular expression.
 - Toggle anonymous login support (allows empty username/`any` without password)
+- Inspect paginated MediaMTX auth attempts, filter by user/status/time/server IP, export to CSV, and purge old entries
 
 All dashboard actions require valid CSRF tokens, HTTPS can be enforced, and sessions are fingerprinted to mitigate hijacking.
 
@@ -100,6 +102,7 @@ Tables created in MariaDB:
 - `mediamtx_users` — MediaMTX principals
 - `mediamtx_user_ips` — optional allowlist entries
 - `mediamtx_permissions` — action/path rules (with regex toggle)
+- `auth_logs` — audit trail of MediaMTX authentication attempts
 
 ## Project layout
 

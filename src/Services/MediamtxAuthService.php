@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace MediamtxAuth\Services;
 
+use MediamtxAuth\Repositories\AuthLogRepository;
 use MediamtxAuth\Repositories\MediamtxAllowedIpRepository;
 use MediamtxAuth\Repositories\MediamtxPermissionRepository;
 use MediamtxAuth\Repositories\MediamtxUserRepository;
@@ -13,17 +14,20 @@ final class MediamtxAuthService
     private MediamtxUserRepository $users;
     private MediamtxAllowedIpRepository $ips;
     private MediamtxPermissionRepository $permissions;
+    private AuthLogRepository $authLogs;
     private Logger $logger;
 
     public function __construct(
         MediamtxUserRepository $users,
         MediamtxAllowedIpRepository $ips,
         MediamtxPermissionRepository $permissions,
+        AuthLogRepository $authLogs,
         Logger $logger
     ) {
         $this->users = $users;
         $this->ips = $ips;
         $this->permissions = $permissions;
+        $this->authLogs = $authLogs;
         $this->logger = $logger;
     }
 
@@ -31,10 +35,27 @@ final class MediamtxAuthService
      * @param array<string,mixed> $payload
      * @return array{ok:bool,status:int,message:string}
      */
-    public function authenticate(array $payload): array
+    public function authenticate(array $payload, ?string $gatewayIp = null): array
     {
         $action = strtolower(trim((string) ($payload['action'] ?? '')));
         if ($action === '') {
+            $usernameRaw = trim((string) ($payload['user'] ?? ''));
+            $password = (string) ($payload['password'] ?? '');
+            $ipRaw = (string) ($payload['ip'] ?? '');
+            $path = $this->normalizePath((string) ($payload['path'] ?? ''));
+            $ip = filter_var($ipRaw, FILTER_VALIDATE_IP) ?: $ipRaw;
+            $this->recordAttempt(
+                $usernameRaw,
+                null,
+                $action,
+                $path,
+                $ip,
+                false,
+                400,
+                'missing_action',
+                $gatewayIp,
+                ['password_supplied' => $password !== '' ? 'yes' : 'no']
+            );
             $this->logger->warn('MediaMTX 認証: action が空です', ['payload' => $this->redact($payload)]);
             return $this->fail(400, 'missing action');
         }
@@ -63,24 +84,29 @@ final class MediamtxAuthService
 
         if ($userRow === null) {
             $this->logger->warn('MediaMTX 認証: ユーザーが見つかりません', ['username' => $username]);
+            $this->recordAttempt($username, null, $action, $path, $ip, false, 401, 'user_not_found', $gatewayIp);
             return $this->fail(401, 'unauthorized');
         }
 
         $authOk = $this->verifyPassword($userRow, $username, $password);
         if (!$authOk) {
+            $this->recordAttempt($username, $userRow, $action, $path, $ip, false, 401, 'invalid_password', $gatewayIp);
             return $this->fail(401, 'unauthorized');
         }
 
         if (!$this->isIpAllowed($userRow, $ip)) {
             $this->logger->warn('MediaMTX 認証: IP 拒否', ['username' => $userRow['username'] ?? '', 'ip' => $ip]);
+            $this->recordAttempt($username, $userRow, $action, $path, $ip, false, 403, 'ip_not_allowed', $gatewayIp);
             return $this->fail(403, 'ip not allowed');
         }
 
         if (!$this->isPermissionAllowed($userRow, $action, $path)) {
             $this->logger->warn('MediaMTX 認証: 権限拒否', ['username' => $userRow['username'] ?? '', 'action' => $action, 'path' => $path]);
+            $this->recordAttempt($username, $userRow, $action, $path, $ip, false, 403, 'permission_denied', $gatewayIp);
             return $this->fail(403, 'permission denied');
         }
 
+        $this->recordAttempt($username, $userRow, $action, $path, $ip, true, 200, 'success', $gatewayIp);
         $this->logger->info('MediaMTX 認証: 成功', [
             'username' => $userRow['username'] ?? '',
             'action' => $action,
@@ -212,6 +238,38 @@ final class MediamtxAuthService
             $payload['token'] = '***';
         }
         return $payload;
+    }
+
+    private function recordAttempt(
+        string $requestedUsername,
+        ?array $resolvedUser,
+        string $action,
+        string $path,
+        string $ip,
+        bool $success,
+        int $status,
+        string $reason,
+        ?string $gatewayIp,
+        array $extra = []
+    ): void {
+        $details = $extra;
+        if ($details === []) {
+            $details = null;
+        }
+
+        $this->authLogs->record([
+            'requested_username' => $requestedUsername,
+            'resolved_username' => $resolvedUser['username'] ?? null,
+            'user_id' => isset($resolvedUser['id']) ? (int) $resolvedUser['id'] : null,
+            'action' => $action,
+            'path' => $path,
+            'ip_address' => $ip,
+            'gateway_ip' => $gatewayIp,
+            'status_code' => $status,
+            'success' => $success,
+            'reason' => $reason,
+            'details' => $details,
+        ]);
     }
 
     /**

@@ -76,7 +76,7 @@ ob_start();
 <?php
 $content = (string) ob_get_clean();
 
-$pageTitle = 'MediaMTX Auth 管理ログイン';
+$pageTitle = 'Nyan Streaming Auth Server 管理ログイン';
 $username = null;
 $successMessages = $messages;
 $errorMessages = $errors;

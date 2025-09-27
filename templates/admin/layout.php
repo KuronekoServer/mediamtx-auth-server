@@ -36,6 +36,7 @@ declare(strict_types=1);
         <div class="container app-nav__inner">
             <a class="nav-link<?= $navActive === 'mediamtx' ? ' active' : '' ?>" href="index.php">MediaMTX ユーザー</a>
             <a class="nav-link<?= $navActive === 'admins' ? ' active' : '' ?>" href="admins.php">管理者アカウント</a>
+            <a class="nav-link<?= $navActive === 'logs' ? ' active' : '' ?>" href="logs.php">認証ログ</a>
         </div>
     </nav>
 <?php endif; ?>
@@ -62,7 +63,7 @@ declare(strict_types=1);
 </main>
 <footer class="app-footer">
     <div class="container">
-        <small>&copy; <?= date('Y') ?> MediaMTX Auth Server</small>
+        <small>&copy; <?= date('Y') ?> KuronekoServer | Nyan Streaming Auth Beta Server</small>
     </div>
 </footer>
 <script src="../assets/admin.js" defer></script>

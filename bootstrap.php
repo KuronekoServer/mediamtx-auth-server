@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use MediamtxAuth\Autoloader;
 use MediamtxAuth\Database\Database;
+use MediamtxAuth\Database\SchemaManager;
 use MediamtxAuth\Security\Security;
 use MediamtxAuth\Support\Logger;
 
@@ -30,6 +31,7 @@ $security->applyHttpHeaders();
 $security->runRequestGuards();
 
 $db = Database::getInstance($config['db'], $logger);
+SchemaManager::migrate($db);
 
 return [
     'config' => $config,

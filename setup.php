@@ -241,12 +241,12 @@ function h(?string $value): string
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MediaMTX Auth セットアップ</title>
+    <title>Nyan Streaming Auth Server セットアップ</title>
     <link rel="stylesheet" href="public/assets/admin.css">
 </head>
 <body>
     <main class="app-main container" style="padding: 32px 0;">
-        <h1>MediaMTX Auth サーバー初期セットアップ</h1>
+        <h1>Nyan Streaming Auth Server 初期セットアップ</h1>
 
         <?php if ($messages !== []): ?>
             <div class="alert alert-success">

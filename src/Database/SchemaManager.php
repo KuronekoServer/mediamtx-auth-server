@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace MediamtxAuth\Database;
 
 use PDO;
+use PDOException;
 
 final class SchemaManager
 {
@@ -58,5 +59,40 @@ final class SchemaManager
                 INDEX idx_permissions_user_id (user_id)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
         );
+        
+        $pdo->exec(
+            'CREATE TABLE IF NOT EXISTS auth_logs (
+                id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                requested_username VARCHAR(128) NOT NULL,
+                resolved_username VARCHAR(128) DEFAULT NULL,
+                user_id INT UNSIGNED DEFAULT NULL,
+                action VARCHAR(32) NOT NULL,
+                path VARCHAR(255) NOT NULL,
+                ip_address VARCHAR(45) NOT NULL,
+                gateway_ip VARCHAR(45) DEFAULT NULL,
+                status_code SMALLINT UNSIGNED NOT NULL,
+                success TINYINT(1) NOT NULL DEFAULT 0,
+                reason VARCHAR(64) NOT NULL,
+                details TEXT DEFAULT NULL,
+                occurred_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                INDEX idx_auth_logs_occurred_at (occurred_at),
+                INDEX idx_auth_logs_requested_username (requested_username),
+                INDEX idx_auth_logs_success (success),
+                INDEX idx_auth_logs_gateway_ip (gateway_ip),
+                CONSTRAINT fk_auth_logs_user FOREIGN KEY (user_id) REFERENCES mediamtx_users(id) ON DELETE SET NULL
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+        );
+
+        try {
+            $pdo->exec('ALTER TABLE auth_logs ADD COLUMN gateway_ip VARCHAR(45) DEFAULT NULL');
+        } catch (PDOException $e) {
+            // ignore duplicate column errors
+        }
+
+        try {
+            $pdo->exec('CREATE INDEX idx_auth_logs_gateway_ip ON auth_logs (gateway_ip)');
+        } catch (PDOException $e) {
+            // ignore duplicate index errors
+        }
     }
 }

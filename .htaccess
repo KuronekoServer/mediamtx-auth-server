@@ -1,5 +1,4 @@
-# MediaMTX Auth Server security hardening
-# Apache 2.4+
+# Nyan Streaming Auth Server security hardening
 
 # Disable directory listings and hide server signature
 Options -Indexes

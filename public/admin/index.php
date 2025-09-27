@@ -249,10 +249,10 @@ ob_start();
 <?php
 $content = (string) ob_get_clean();
 
-$pageTitle = 'MediaMTX Auth 管理ダッシュボード';
+$pageTitle = 'Nyan Streaming Auth Server 管理ダッシュボード';
 $username = $admin['username'] ?? null;
 $successMessages = $messages;
 $errorMessages = $errors;
-$navActive = 'mediamtx';
+$navActive = 'nyan_streaming';
 
 require __DIR__ . '/../../templates/admin/layout.php';
