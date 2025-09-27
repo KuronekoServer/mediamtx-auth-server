@@ -1,0 +1,207 @@
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: #f4f5f7;
+    color: #1f2d3d;
+    line-height: 1.5;
+}
+
+.container {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 0 16px;
+}
+
+.app-header {
+    background: #1f2d3d;
+    color: #ffffff;
+    padding: 16px 0;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.app-header h1 {
+    margin: 0;
+    font-size: 1.6rem;
+}
+
+.user-info {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    margin-top: 8px;
+}
+
+.app-nav {
+    background: #111827;
+    border-bottom: 1px solid #1f2937;
+}
+
+.app-nav__inner {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    padding: 10px 0;
+}
+
+.nav-link {
+    color: #cbd5f5;
+    text-decoration: none;
+    font-weight: 600;
+    padding: 6px 10px;
+    border-radius: 6px;
+    transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.nav-link:hover,
+.nav-link:focus {
+    background: rgba(37, 99, 235, 0.2);
+    color: #fff;
+}
+
+.nav-link.active {
+    background: #2563eb;
+    color: #fff;
+}
+
+.button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 14px;
+    border-radius: 6px;
+    text-decoration: none;
+    font-weight: 600;
+    background: #2563eb;
+    color: #ffffff;
+    transition: background-color 0.2s ease;
+}
+
+.button:hover,
+.button:focus {
+    background: #1d4ed8;
+}
+
+.app-main {
+    padding: 24px 0 48px;
+}
+
+.card {
+    background: #ffffff;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+    padding: 24px;
+    margin-bottom: 24px;
+}
+
+.card h2 {
+    margin-top: 0;
+    font-size: 1.25rem;
+}
+
+.alert {
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 24px;
+}
+
+.alert-success {
+    background: #ecfdf5;
+    color: #166534;
+    border: 1px solid #86efac;
+}
+
+.alert-error {
+    background: #fef2f2;
+    color: #b91c1c;
+    border: 1px solid #fca5a5;
+}
+
+.table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 12px;
+}
+
+.table th,
+.table td {
+    padding: 10px;
+    border-bottom: 1px solid #e5e7eb;
+    text-align: left;
+}
+
+.table tbody tr:hover {
+    background-color: #f3f4f6;
+}
+
+.form-grid {
+    display: grid;
+    gap: 16px;
+}
+
+.form-grid.two-columns {
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+}
+
+label {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+input[type="text"],
+input[type="password"],
+textarea,
+select {
+    width: 100%;
+    padding: 10px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    font-size: 1rem;
+    background: #ffffff;
+}
+
+textarea {
+    min-height: 120px;
+    font-family: monospace;
+}
+
+.checkbox {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 500;
+}
+
+.form-hint {
+    display: block;
+    margin-top: 4px;
+    font-size: 0.85rem;
+    color: #64748b;
+}
+
+.actions {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.button-secondary {
+    background: #e2e8f0;
+    color: #1f2937;
+}
+
+.button-secondary:hover,
+.button-secondary:focus {
+    background: #cbd5f5;
+}
+
+.app-footer {
+    background: #111827;
+    color: #d1d5db;
+    padding: 16px 0;
+    text-align: center;
+}

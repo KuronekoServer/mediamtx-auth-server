@@ -1,0 +1,63 @@
+<?php
+declare(strict_types=1);
+
+namespace MediamtxAuth\Repositories;
+
+use PDO;
+
+final class MediamtxPermissionRepository
+{
+    private PDO $pdo;
+
+    public function __construct(PDO $pdo)
+    {
+        $this->pdo = $pdo;
+    }
+
+    /**
+     * @return array<int,array{action:string,path:string,is_regex:bool}>
+     */
+    public function listByUser(int $userId): array
+    {
+        $stmt = $this->pdo->prepare('SELECT action, path, is_regex FROM mediamtx_permissions WHERE user_id = :user_id ORDER BY id ASC');
+        $stmt->execute(['user_id' => $userId]);
+        $rows = $stmt->fetchAll() ?: [];
+        return array_map(static function (array $row): array {
+            return [
+                'action' => (string) $row['action'],
+                'path' => (string) $row['path'],
+                'is_regex' => ((int) $row['is_regex']) === 1,
+            ];
+        }, $rows);
+    }
+
+    /**
+     * @param array<int,array{action:string,path:string,is_regex:bool}> $permissions
+     */
+    public function replace(int $userId, array $permissions): void
+    {
+        $this->pdo->beginTransaction();
+
+        try {
+            $stmtDelete = $this->pdo->prepare('DELETE FROM mediamtx_permissions WHERE user_id = :user_id');
+            $stmtDelete->execute(['user_id' => $userId]);
+
+            if ($permissions !== []) {
+                $stmtInsert = $this->pdo->prepare('INSERT INTO mediamtx_permissions (user_id, action, path, is_regex) VALUES (:user_id, :action, :path, :is_regex)');
+                foreach ($permissions as $permission) {
+                    $stmtInsert->execute([
+                        'user_id' => $userId,
+                        'action' => $permission['action'],
+                        'path' => $permission['path'],
+                        'is_regex' => $permission['is_regex'] ? 1 : 0,
+                    ]);
+                }
+            }
+
+            $this->pdo->commit();
+        } catch (\Throwable $e) {
+            $this->pdo->rollBack();
+            throw $e;
+        }
+    }
+}

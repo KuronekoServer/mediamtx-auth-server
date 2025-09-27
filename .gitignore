@@ -1,2 +1,7 @@
+config.php
+vendor/
 node_modules/
-.env
+nodejs/node_modules/
+public/uploads/
+.idea/
+.vscode/
