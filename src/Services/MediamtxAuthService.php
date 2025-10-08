@@ -100,6 +100,17 @@ final class MediamtxAuthService
             return $this->fail(403, 'ip not allowed');
         }
 
+        // 専用ユーザーのストリームキー保護チェック
+        if (!$this->isPathAvailableForUser($userRow, $action, $path)) {
+            $this->logger->warn('MediaMTX 認証: 専用ストリームキーへのアクセス拒否', [
+                'username' => $userRow['username'] ?? '',
+                'action' => $action,
+                'path' => $path
+            ]);
+            $this->recordAttempt($username, $userRow, $action, $path, $ip, false, 403, 'exclusive_path_denied', $gatewayIp);
+            return $this->fail(403, 'permission denied');
+        }
+
         if (!$this->isPermissionAllowed($userRow, $action, $path)) {
             $this->logger->warn('MediaMTX 認証: 権限拒否', ['username' => $userRow['username'] ?? '', 'action' => $action, 'path' => $path]);
             $this->recordAttempt($username, $userRow, $action, $path, $ip, false, 403, 'permission_denied', $gatewayIp);
@@ -165,6 +176,61 @@ final class MediamtxAuthService
             return true;
         }
         return in_array($ip, $ips, true);
+    }
+
+    /**
+     * @param array<string,mixed> $user
+     */
+    private function isPathAvailableForUser(array $user, string $action, string $path): bool
+    {
+        $isAnonymous = ((int) ($user['allow_anonymous'] ?? 0)) === 1;
+        
+        // 匿名ユーザーの場合、他の専用ユーザーのストリームキーをチェック
+        if ($isAnonymous) {
+            // 全ての非匿名ユーザーのパーミッションを取得
+            $allPermissions = $this->permissions->listAll();
+            
+            foreach ($allPermissions as $permission) {
+                // 匿名ユーザー以外のパーミッションをチェック
+                if ($permission['action'] !== $action) {
+                    continue;
+                }
+                
+                // このパーミッションを持つユーザーを取得
+                $permissionUser = $this->users->findById((int) $permission['user_id']);
+                if ($permissionUser === null) {
+                    continue;
+                }
+                
+                // 匿名ユーザーのパーミッションはスキップ
+                if (((int) ($permissionUser['allow_anonymous'] ?? 0)) === 1) {
+                    continue;
+                }
+                
+                // 専用ユーザーが持つパスかチェック
+                $permPath = $permission['path'];
+                if ($permPath === '') {
+                    continue; // ワイルドカードは除外
+                }
+                
+                $matches = false;
+                if ($permission['is_regex']) {
+                    $pattern = $this->buildRegex($permPath);
+                    if ($pattern !== null && preg_match($pattern, $path) === 1) {
+                        $matches = true;
+                    }
+                } elseif ($permPath === $path) {
+                    $matches = true;
+                }
+                
+                // 専用ユーザーのパスにマッチした場合、匿名ユーザーはアクセス不可
+                if ($matches) {
+                    return false;
+                }
+            }
+        }
+        
+        return true;
     }
 
     /**

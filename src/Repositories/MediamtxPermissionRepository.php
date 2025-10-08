@@ -32,6 +32,23 @@ final class MediamtxPermissionRepository
     }
 
     /**
+     * @return array<int,array{user_id:int,action:string,path:string,is_regex:bool}>
+     */
+    public function listAll(): array
+    {
+        $stmt = $this->pdo->query('SELECT user_id, action, path, is_regex FROM mediamtx_permissions ORDER BY user_id ASC, id ASC');
+        $rows = $stmt->fetchAll() ?: [];
+        return array_map(static function (array $row): array {
+            return [
+                'user_id' => (int) $row['user_id'],
+                'action' => (string) $row['action'],
+                'path' => (string) $row['path'],
+                'is_regex' => ((int) $row['is_regex']) === 1,
+            ];
+        }, $rows);
+    }
+
+    /**
      * @param array<int,array{action:string,path:string,is_regex:bool}> $permissions
      */
     public function replace(int $userId, array $permissions): void
