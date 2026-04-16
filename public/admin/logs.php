@@ -147,6 +147,7 @@ $reasonLabels = [
     'user_not_found' => 'ユーザー不明',
     'invalid_password' => 'パスワード不一致',
     'ip_not_allowed' => 'IP 拒否',
+    'publish_ip_denied' => 'publish IP 拒否',
     'permission_denied' => '権限拒否',
     'server_error' => '内部エラー',
     'unsupported_media_type' => 'Content-Type 不正',

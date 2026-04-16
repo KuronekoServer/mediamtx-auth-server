@@ -4,6 +4,7 @@ declare(strict_types=1);
 use MediamtxAuth\Repositories\AdminUserRepository;
 use MediamtxAuth\Repositories\MediamtxAllowedIpRepository;
 use MediamtxAuth\Repositories\MediamtxPermissionRepository;
+use MediamtxAuth\Repositories\MediamtxPublishDeniedIpRepository;
 use MediamtxAuth\Repositories\MediamtxUserRepository;
 use MediamtxAuth\Services\AdminAuthService;
 use MediamtxAuth\Services\AdminDashboardService;
@@ -34,7 +35,8 @@ unset($_SESSION['flash_success'], $_SESSION['flash_error']);
 $userRepo = new MediamtxUserRepository($db);
 $ipRepo = new MediamtxAllowedIpRepository($db);
 $permissionRepo = new MediamtxPermissionRepository($db);
-$dashboard = new AdminDashboardService($userRepo, $ipRepo, $permissionRepo, $logger);
+$publishDeniedIpRepo = new MediamtxPublishDeniedIpRepository($db);
+$dashboard = new AdminDashboardService($userRepo, $ipRepo, $permissionRepo, $publishDeniedIpRepo, $logger);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
@@ -102,12 +104,14 @@ $users = $userRepo->all();
 $selectedUserId = filter_input(INPUT_GET, 'user', FILTER_VALIDATE_INT);
 $selectedUser = null;
 $selectedIps = [];
+$selectedPublishDeniedIps = [];
 $selectedPermissions = [];
 
 if ($selectedUserId !== null) {
     $selectedUser = $userRepo->findById($selectedUserId);
     if ($selectedUser !== null) {
         $selectedIps = $ipRepo->listByUser((int) $selectedUser['id']);
+        $selectedPublishDeniedIps = $publishDeniedIpRepo->listByUser((int) $selectedUser['id']);
         $selectedPermissions = $permissionRepo->listByUser((int) $selectedUser['id']);
     }
 }
@@ -134,6 +138,13 @@ if ($isPostWithErrors && isset($_POST['allowed_ips'])) {
     $allowedIpsText = (string) $_POST['allowed_ips'];
 } elseif ($selectedIps !== []) {
     $allowedIpsText = implode("\n", $selectedIps);
+}
+
+$publishDeniedIpsText = '';
+if ($isPostWithErrors && isset($_POST['publish_denied_ips'])) {
+    $publishDeniedIpsText = (string) $_POST['publish_denied_ips'];
+} elseif ($selectedPublishDeniedIps !== []) {
+    $publishDeniedIpsText = implode("\n", $selectedPublishDeniedIps);
 }
 
 $formUsername = (string) ($selectedUser['username'] ?? '');
@@ -223,6 +234,13 @@ ob_start();
                 <textarea id="allowed_ips" name="allowed_ips" placeholder="192.168.0.10&#10;2001:db8::1"><?= htmlspecialchars($allowedIpsText, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></textarea>
             </div>
             <div>
+                <label for="publish_denied_ips">publish 拒否IP (1行1IP, 空欄=拒否なし)</label>
+                <textarea id="publish_denied_ips" name="publish_denied_ips" placeholder="192.168.0.20&#10;2001:db8::2"><?= htmlspecialchars($publishDeniedIpsText, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></textarea>
+                <small>この一覧に含まれる IP は publish のみ拒否します。匿名アクセスを許可した any ユーザーにも設定できます。</small>
+            </div>
+        </div>
+        <div class="form-grid" style="margin-top: 16px;">
+            <div>
                 <label for="permissions_raw">権限 (action,path) ※path が ~ で始まると正規表現</label>
                 <textarea id="permissions_raw" name="permissions_raw" placeholder="publish,~^cam[0-9]+$&#10;read,live/camera1&#10;playback,"><?= htmlspecialchars($permissionText, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></textarea>
                 <small>action は publish/read/playback/api/metrics/pprof から選択してください。</small>
@@ -243,6 +261,7 @@ ob_start();
         <li>権限の path に <code>~</code> を付けると正規表現マッチになります。</li>
         <li>path を空欄にするとすべてのパスを許可します。</li>
         <li>匿名アクセスを許可するとパスワードなしでもユーザー名 <code>any</code> / 空文字で認証可能です。</li>
+        <li>publish 拒否IP は publish のみに適用され、read/playback などには影響しません。</li>
         <li>パスワードは最低8文字を推奨します。</li>
     </ul>
 </div>

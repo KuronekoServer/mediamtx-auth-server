@@ -5,7 +5,7 @@ A hardened HTTP authentication server and administration dashboard for [MediaMTX
 ## Features
 
 - ✅ **Separate authentication domains** for MediaMTX clients and dashboard administrators
-- ✅ **MariaDB-backed** user, IP allowlist, and permission management
+- ✅ **MariaDB-backed** user, IP allowlist, publish denylist, and permission management
 - ✅ **Browser dashboard** to create/update/delete MediaMTX credentials
 - ✅ **Built-in auth log viewer** with filtering, pagination, CSV export, and pruning tools
 - ✅ **CSRF/session protection** and strict HTTP security headers on every request
@@ -65,6 +65,7 @@ Accessible at `public/admin/login.php`:
 
 - Create, update, or delete MediaMTX user accounts
 - Configure per-user IP allowlists (one IP per line, optional)
+- Configure per-user publish deny IPs (one IP per line, optional)
 - Maintain per-user permission sets (`action,path`). Prefix the path with `~` to treat it as a regular expression.
 - Toggle anonymous login support (allows empty username/`any` without password)
 - Inspect paginated MediaMTX auth attempts, filter by user/status/action/time/server IP, export to CSV, and purge old entries
@@ -101,6 +102,7 @@ Tables created in MariaDB:
 - `admin_users` — dashboard accounts (bcrypt password hashes)
 - `mediamtx_users` — MediaMTX principals
 - `mediamtx_user_ips` — optional allowlist entries
+- `mediamtx_publish_denied_ips` — optional publish-only denylist entries
 - `mediamtx_permissions` — action/path rules (with regex toggle)
 - `auth_logs` — audit trail of MediaMTX authentication attempts
 
@@ -136,7 +138,7 @@ npm start
 
 - **500 internal error:** Inspect your PHP error log; most failures are logged with timestamps.
 - **Unable to write `config.php`:** Confirm the web server has write permission to the project directory, or create the file manually from `config.example.php`.
-- **MediaMTX rejects requests:** Use the dashboard to verify the action/path combination and IP allowlist.
+- **MediaMTX rejects requests:** Use the dashboard to verify the action/path combination, IP allowlist, and publish denylist.
 
 ## License
 

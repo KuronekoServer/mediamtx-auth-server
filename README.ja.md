@@ -5,7 +5,7 @@
 ## 特長
 
 - ✅ **MediaMTX クライアントと管理者認証を分離**して安全に運用
-- ✅ **MariaDB ベース**のユーザー / 許可 IP / 権限管理
+- ✅ **MariaDB ベース**のユーザー / 許可 IP / publish 拒否 IP / 権限管理
 - ✅ **ブラウザ管理ダッシュボード**でアカウントの作成・編集・削除が可能
 - ✅ **フィルタ・ページング・CSV エクスポート対応の監査ログビューア**を内蔵
 - ✅ 全リクエストで **CSRF / セッション保護と強固なセキュリティヘッダー** を適用
@@ -63,6 +63,7 @@ MediaMTX は `/public/auth.php` に JSON を POST します。
 
 - MediaMTX ユーザーアカウントの作成・更新・削除
 - ユーザーごとの IP 許可リスト管理（1 行 1 IP、任意）
+- ユーザーごとの publish 拒否 IP 管理（1 行 1 IP、任意）
 - `action,path` 単位の権限設定（`~` でパスを正規表現として扱う）
 - 匿名ログイン（`user:any` / パスワード空）の有効化切り替え
 - 監査ログのページング表示、ユーザー / ステータス / Action / 時刻 / サーバー IP フィルタ、CSV エクスポート、古いログの削除
@@ -94,6 +95,7 @@ Apache で運用する場合は `mod_rewrite` と `mod_headers` を有効化し�
 - `admin_users` : 管理者アカウント (bcrypt ハッシュ)
 - `mediamtx_users` : MediaMTX 用ユーザー
 - `mediamtx_user_ips` : IP 許可リスト
+- `mediamtx_publish_denied_ips` : publish 専用の拒否 IP リスト
 - `mediamtx_permissions` : アクション・パス権限 (正規表現対応)
 - `auth_logs` : MediaMTX 認証リクエストの監査ログ
 
@@ -129,7 +131,7 @@ npm start
 
 - **500 エラーが返る**: PHP のエラーログを確認してください (ログにはタイムスタンプ付きで出力されます)。
 - **config.php を書き込めない**: Web サーバーの書き込み権限を確認し、必要であれば手動でファイルを設置してください。
-- **MediaMTX 側で拒否される**: ダッシュボードで action/path や IP 許可リストを再確認してください。
+- **MediaMTX 側で拒否される**: ダッシュボードで action/path、IP 許可リスト、publish 拒否 IP を再確認してください。
 
 ## ライセンス
 

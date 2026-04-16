@@ -4,6 +4,7 @@ declare(strict_types=1);
 use MediamtxAuth\Repositories\AuthLogRepository;
 use MediamtxAuth\Repositories\MediamtxAllowedIpRepository;
 use MediamtxAuth\Repositories\MediamtxPermissionRepository;
+use MediamtxAuth\Repositories\MediamtxPublishDeniedIpRepository;
 use MediamtxAuth\Repositories\MediamtxUserRepository;
 use MediamtxAuth\Services\MediamtxAuthService;
 
@@ -104,6 +105,7 @@ $service = new MediamtxAuthService(
     new MediamtxUserRepository($db),
     new MediamtxAllowedIpRepository($db),
     new MediamtxPermissionRepository($db),
+    new MediamtxPublishDeniedIpRepository($db),
     $authLogRepository,
     $logger
 );

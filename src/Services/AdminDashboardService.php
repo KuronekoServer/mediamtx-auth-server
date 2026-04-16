@@ -5,6 +5,7 @@ namespace MediamtxAuth\Services;
 
 use MediamtxAuth\Repositories\MediamtxAllowedIpRepository;
 use MediamtxAuth\Repositories\MediamtxPermissionRepository;
+use MediamtxAuth\Repositories\MediamtxPublishDeniedIpRepository;
 use MediamtxAuth\Repositories\MediamtxUserRepository;
 use MediamtxAuth\Support\Logger;
 
@@ -15,17 +16,20 @@ final class AdminDashboardService
     private MediamtxUserRepository $users;
     private MediamtxAllowedIpRepository $ips;
     private MediamtxPermissionRepository $permissions;
+    private MediamtxPublishDeniedIpRepository $publishDeniedIps;
     private Logger $logger;
 
     public function __construct(
         MediamtxUserRepository $users,
         MediamtxAllowedIpRepository $ips,
         MediamtxPermissionRepository $permissions,
+        MediamtxPublishDeniedIpRepository $publishDeniedIps,
         Logger $logger
     ) {
         $this->users = $users;
         $this->ips = $ips;
         $this->permissions = $permissions;
+        $this->publishDeniedIps = $publishDeniedIps;
         $this->logger = $logger;
     }
 
@@ -49,6 +53,7 @@ final class AdminDashboardService
 
         $this->ips->replace($userId, $validation['ips']);
         $this->permissions->replace($userId, $validation['permissions']);
+    $this->publishDeniedIps->replace($userId, $validation['publishDeniedIps']);
 
         $this->logger->info('MediaMTX ユーザーを作成しました', ['username' => $validation['username']]);
         return ['ok' => true, 'messages' => ['ユーザーを作成しました。'], 'userId' => $userId];
@@ -75,6 +80,7 @@ final class AdminDashboardService
 
         $this->ips->replace($userId, $validation['ips']);
         $this->permissions->replace($userId, $validation['permissions']);
+    $this->publishDeniedIps->replace($userId, $validation['publishDeniedIps']);
 
         $this->logger->info('MediaMTX ユーザーを更新しました', ['username' => $validation['username'], 'id' => $userId]);
         return ['ok' => true, 'messages' => ['ユーザーを更新しました。'], 'userId' => $userId];
@@ -98,6 +104,7 @@ final class AdminDashboardService
      *     allowAnonymous:bool,
      *     isActive:bool,
      *     ips:array<int,string>,
+    *     publishDeniedIps:array<int,string>,
      *     permissions:array<int,array{action:string,path:string,is_regex:bool}>,
      *     messages:array<int,string>
      * }
@@ -137,6 +144,11 @@ final class AdminDashboardService
             $messages = array_merge($messages, $ips['messages']);
         }
 
+        $publishDeniedIps = $this->parseIps($input['publish_denied_ips'] ?? '');
+        if ($publishDeniedIps['messages'] !== []) {
+            $messages = array_merge($messages, $publishDeniedIps['messages']);
+        }
+
         $permissions = $this->parsePermissions($input['permissions_raw'] ?? '');
         if ($permissions['messages'] !== []) {
             $messages = array_merge($messages, $permissions['messages']);
@@ -152,6 +164,7 @@ final class AdminDashboardService
             'allowAnonymous' => $allowAnonymous,
             'isActive' => $isActive,
             'ips' => $ips['ips'],
+            'publishDeniedIps' => $publishDeniedIps['ips'],
             'permissions' => $permissions['permissions'],
             'messages' => $messages,
         ];

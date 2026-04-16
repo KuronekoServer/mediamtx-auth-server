@@ -49,6 +49,16 @@ final class SchemaManager
         );
 
         $pdo->exec(
+            'CREATE TABLE IF NOT EXISTS mediamtx_publish_denied_ips (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                user_id INT UNSIGNED NOT NULL,
+                ip_address VARCHAR(45) NOT NULL,
+                CONSTRAINT fk_publish_denied_ips_user FOREIGN KEY (user_id) REFERENCES mediamtx_users(id) ON DELETE CASCADE,
+                INDEX idx_publish_denied_ips_user_id (user_id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+        );
+
+        $pdo->exec(
             'CREATE TABLE IF NOT EXISTS mediamtx_permissions (
                 id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
                 user_id INT UNSIGNED NOT NULL,

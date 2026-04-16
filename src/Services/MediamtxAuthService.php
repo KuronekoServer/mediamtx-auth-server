@@ -6,6 +6,7 @@ namespace MediamtxAuth\Services;
 use MediamtxAuth\Repositories\AuthLogRepository;
 use MediamtxAuth\Repositories\MediamtxAllowedIpRepository;
 use MediamtxAuth\Repositories\MediamtxPermissionRepository;
+use MediamtxAuth\Repositories\MediamtxPublishDeniedIpRepository;
 use MediamtxAuth\Repositories\MediamtxUserRepository;
 use MediamtxAuth\Support\Logger;
 
@@ -14,6 +15,7 @@ final class MediamtxAuthService
     private MediamtxUserRepository $users;
     private MediamtxAllowedIpRepository $ips;
     private MediamtxPermissionRepository $permissions;
+    private MediamtxPublishDeniedIpRepository $publishDeniedIps;
     private AuthLogRepository $authLogs;
     private Logger $logger;
 
@@ -21,12 +23,14 @@ final class MediamtxAuthService
         MediamtxUserRepository $users,
         MediamtxAllowedIpRepository $ips,
         MediamtxPermissionRepository $permissions,
+        MediamtxPublishDeniedIpRepository $publishDeniedIps,
         AuthLogRepository $authLogs,
         Logger $logger
     ) {
         $this->users = $users;
         $this->ips = $ips;
         $this->permissions = $permissions;
+        $this->publishDeniedIps = $publishDeniedIps;
         $this->authLogs = $authLogs;
         $this->logger = $logger;
     }
@@ -98,6 +102,12 @@ final class MediamtxAuthService
             $this->logger->warn('MediaMTX 認証: IP 拒否', ['username' => $userRow['username'] ?? '', 'ip' => $ip]);
             $this->recordAttempt($username, $userRow, $action, $path, $ip, false, 403, 'ip_not_allowed', $gatewayIp);
             return $this->fail(403, 'ip not allowed');
+        }
+
+        if ($this->isPublishDenied($userRow, $action, $ip)) {
+            $this->logger->warn('MediaMTX 認証: publish 拒否 IP', ['username' => $userRow['username'] ?? '', 'ip' => $ip]);
+            $this->recordAttempt($username, $userRow, $action, $path, $ip, false, 403, 'publish_ip_denied', $gatewayIp);
+            return $this->fail(403, 'publish denied from this ip');
         }
 
         // 専用ユーザーのストリームキー保護チェック
@@ -175,6 +185,23 @@ final class MediamtxAuthService
         if ($ips === []) {
             return true;
         }
+        return in_array($ip, $ips, true);
+    }
+
+    /**
+     * @param array<string,mixed> $user
+     */
+    private function isPublishDenied(array $user, string $action, string $ip): bool
+    {
+        if ($action !== 'publish') {
+            return false;
+        }
+
+        $ips = $this->publishDeniedIps->listByUser((int) $user['id']);
+        if ($ips === []) {
+            return false;
+        }
+
         return in_array($ip, $ips, true);
     }
 

@@ -1,0 +1,54 @@
+<?php
+declare(strict_types=1);
+
+namespace MediamtxAuth\Repositories;
+
+use PDO;
+
+final class MediamtxPublishDeniedIpRepository
+{
+    private PDO $pdo;
+
+    public function __construct(PDO $pdo)
+    {
+        $this->pdo = $pdo;
+    }
+
+    /**
+     * @return array<int,string>
+     */
+    public function listByUser(int $userId): array
+    {
+        $stmt = $this->pdo->prepare('SELECT ip_address FROM mediamtx_publish_denied_ips WHERE user_id = :user_id ORDER BY ip_address ASC');
+        $stmt->execute(['user_id' => $userId]);
+        return array_map(static fn(array $row) => (string) $row['ip_address'], $stmt->fetchAll() ?: []);
+    }
+
+    /**
+     * @param array<int,string> $ips
+     */
+    public function replace(int $userId, array $ips): void
+    {
+        $this->pdo->beginTransaction();
+
+        try {
+            $stmtDelete = $this->pdo->prepare('DELETE FROM mediamtx_publish_denied_ips WHERE user_id = :user_id');
+            $stmtDelete->execute(['user_id' => $userId]);
+
+            if ($ips !== []) {
+                $stmtInsert = $this->pdo->prepare('INSERT INTO mediamtx_publish_denied_ips (user_id, ip_address) VALUES (:user_id, :ip_address)');
+                foreach ($ips as $ip) {
+                    $stmtInsert->execute([
+                        'user_id' => $userId,
+                        'ip_address' => $ip,
+                    ]);
+                }
+            }
+
+            $this->pdo->commit();
+        } catch (\Throwable $e) {
+            $this->pdo->rollBack();
+            throw $e;
+        }
+    }
+}
