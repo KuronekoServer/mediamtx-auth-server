@@ -1,8 +1,6 @@
 <?php
 declare(strict_types=1);
 
-use DateInterval;
-use DateTimeImmutable;
 use MediamtxAuth\Repositories\AdminUserRepository;
 use MediamtxAuth\Repositories\AuthLogRepository;
 use MediamtxAuth\Services\AdminAuthService;
@@ -116,7 +114,7 @@ $headerRow = [
     'reason',
     'details_json',
 ];
-fputcsv($fp, $headerRow);
+fputcsv($fp, $headerRow, ',', '"', '');
 
 $hostCache = [];
 
@@ -154,7 +152,7 @@ foreach ($logs as $log) {
         $log['reason'] ?? '',
         is_string($details) ? $details : '',
     ];
-    fputcsv($fp, $row);
+    fputcsv($fp, $row, ',', '"', '');
 }
 
 fclose($fp);

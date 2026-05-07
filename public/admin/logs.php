@@ -1,8 +1,6 @@
 <?php
 declare(strict_types=1);
 
-use DateInterval;
-use DateTimeImmutable;
 use MediamtxAuth\Repositories\AdminUserRepository;
 use MediamtxAuth\Repositories\AuthLogRepository;
 use MediamtxAuth\Services\AdminAuthService;
