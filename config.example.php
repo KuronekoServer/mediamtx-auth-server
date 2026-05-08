@@ -42,6 +42,6 @@ return [
         'key_secret' => 'change-this-random-secret',
     ],
     'logging' => [
-        'level' => 'info',
+        'level' => 'error',
     ],
 ];

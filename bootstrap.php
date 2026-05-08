@@ -25,7 +25,7 @@ if (!is_array($config)) {
     throw new RuntimeException('config.php が配列を返していません。');
 }
 
-$logger = new Logger($config['logging']['level'] ?? 'info');
+$logger = new Logger($config['logging']['level'] ?? 'error');
 
 $security = new Security($config, (string) $context, $logger);
 $security->applyHttpHeaders();

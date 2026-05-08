@@ -143,6 +143,7 @@ npm start
 ## Troubleshooting
 
 - **500 internal error:** Inspect your PHP error log; most failures are logged with timestamps.
+- **Too many successful auth log lines:** Set `logging.level` to `error` in `config.php` to suppress INFO/WARN/DEBUG and keep error-only output.
 - **Unable to write `config.php`:** Confirm the web server has write permission to the project directory, or create the file manually from `config.example.php`.
 - **MediaMTX rejects requests:** Use the dashboard to verify the action/path combination, IP allowlist, and publish denylist.
 

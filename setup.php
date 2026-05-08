@@ -17,7 +17,7 @@ $configExamplePath = __DIR__ . '/config.example.php';
 $configExists = is_file($configPath);
 $config = $configExists ? require $configPath : require $configExamplePath;
 
-$logger = new Logger($config['logging']['level'] ?? 'info');
+$logger = new Logger($config['logging']['level'] ?? 'error');
 $security = new Security($config, 'setup', $logger);
 $security->applyHttpHeaders();
 $security->runRequestGuards();
@@ -241,7 +241,7 @@ return [
         'key_secret' => {$redisKeySecretExport},
     ],
     'logging' => [
-        'level' => 'info',
+        'level' => 'error',
     ],
 ];
 PHP;
