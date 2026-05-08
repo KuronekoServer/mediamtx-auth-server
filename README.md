@@ -106,6 +106,12 @@ Tables created in MariaDB:
 - `mediamtx_permissions` — action/path rules (with regex toggle)
 - `auth_logs` — audit trail of MediaMTX authentication attempts
 
+## Redis auth cache
+
+If Redis is available, set `redis.enabled` to `true` in `config.php`. The PHP implementation uses a small built-in Redis socket client for the few commands it needs, so `phpredis` is not required. Successful MediaMTX auth decisions are cached for `redis.auth_cache_ttl` seconds using compact Redis values; failed attempts are not cached, so hostile random credentials cannot grow the cache aggressively. User edits in the admin dashboard invalidate the cache version immediately.
+
+After enabling Redis, open `public/admin/redis.php` from the dashboard to verify the socket client, connection, PING response, and temporary key read/write checks.
+
 ## Project layout
 
 ```

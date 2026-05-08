@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace MediamtxAuth\Repositories;
 
+use Generator;
 use PDO;
 
 final class MediamtxPermissionRepository
@@ -29,6 +30,68 @@ final class MediamtxPermissionRepository
                 'is_regex' => ((int) $row['is_regex']) === 1,
             ];
         }, $rows);
+    }
+
+    public function hasDirectPermissionForUserAndAction(int $userId, string $action, string $path): bool
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT 1 FROM mediamtx_permissions '
+            . 'WHERE user_id = :user_id AND action = :action '
+            . 'AND path IN ("", :path) AND (path = "" OR is_regex = 0) '
+            . 'LIMIT 1'
+        );
+        $stmt->execute(['user_id' => $userId, 'action' => $action, 'path' => $path]);
+        return $stmt->fetch() !== false;
+    }
+
+    /**
+     * @return Generator<int,array{path:string}>
+     */
+    public function iterateRegexByUserAndAction(int $userId, string $action): Generator
+    {
+        $stmt = $this->pdo->prepare('SELECT path FROM mediamtx_permissions WHERE user_id = :user_id AND action = :action AND is_regex = 1 AND path <> ""');
+        $stmt->execute(['user_id' => $userId, 'action' => $action]);
+
+        try {
+            while (($row = $stmt->fetch()) !== false) {
+                yield ['path' => (string) $row['path']];
+            }
+        } finally {
+            $stmt->closeCursor();
+        }
+    }
+
+    public function hasNonAnonymousExactPathByAction(string $action, string $path): bool
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT 1 FROM mediamtx_permissions p '
+            . 'INNER JOIN mediamtx_users u ON u.id = p.user_id '
+            . 'WHERE u.allow_anonymous = 0 AND p.action = :action AND p.is_regex = 0 AND p.path <> "" AND p.path = :path '
+            . 'LIMIT 1'
+        );
+        $stmt->execute(['action' => $action, 'path' => $path]);
+        return $stmt->fetch() !== false;
+    }
+
+    /**
+     * @return Generator<int,array{path:string}>
+     */
+    public function iterateNonAnonymousRegexPathsByAction(string $action): Generator
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT p.path FROM mediamtx_permissions p '
+            . 'INNER JOIN mediamtx_users u ON u.id = p.user_id '
+            . 'WHERE u.allow_anonymous = 0 AND p.action = :action AND p.is_regex = 1 AND p.path <> ""'
+        );
+        $stmt->execute(['action' => $action]);
+
+        try {
+            while (($row = $stmt->fetch()) !== false) {
+                yield ['path' => (string) $row['path']];
+            }
+        } finally {
+            $stmt->closeCursor();
+        }
     }
 
     /**

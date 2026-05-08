@@ -4,8 +4,10 @@ declare(strict_types=1);
 namespace MediamtxAuth\Repositories;
 
 use DateTimeImmutable;
+use Generator;
 use PDO;
 use PDOException;
+use PDOStatement;
 use Throwable;
 
 final class AuthLogRepository
@@ -84,57 +86,72 @@ final class AuthLogRepository
         int $offset = 0
     ): array
     {
-        $conditions = [];
-        $params = [];
-
-        if ($usernameFilter !== null && $usernameFilter !== '') {
-            $conditions[] = '(requested_username LIKE :username OR resolved_username LIKE :username)';
-            $params[':username'] = '%' . $usernameFilter . '%';
-        }
-
-        if ($successFilter !== null) {
-            $conditions[] = 'success = :success';
-            $params[':success'] = $successFilter ? 1 : 0;
-        }
-
-        if ($actionFilter !== null && $actionFilter !== '') {
-            $conditions[] = 'action LIKE :action';
-            $params[':action'] = '%' . $actionFilter . '%';
-        }
-
-        if ($since !== null) {
-            $conditions[] = 'occurred_at >= :since';
-            $params[':since'] = $since->format('Y-m-d H:i:s');
-        }
-
-        if ($gatewayIpFilter !== null && $gatewayIpFilter !== '') {
-            $conditions[] = 'gateway_ip LIKE :gateway_ip';
-            $params[':gateway_ip'] = '%' . $gatewayIpFilter . '%';
-        }
-
-        $sql = 'SELECT id, requested_username, resolved_username, user_id, action, path, ip_address, gateway_ip, status_code, success, reason, details, occurred_at '
-             . 'FROM auth_logs';
-
-        if ($conditions !== []) {
-            $sql .= ' WHERE ' . implode(' AND ', $conditions);
-        }
-
-        $sql .= ' ORDER BY occurred_at DESC LIMIT :limit OFFSET :offset';
-
-        $stmt = $this->pdo->prepare($sql);
-        foreach ($params as $key => $value) {
-            if ($key === ':success') {
-                $stmt->bindValue($key, (int) $value, PDO::PARAM_INT);
-            } else {
-                $stmt->bindValue($key, $value);
-            }
-        }
-        $stmt->bindValue(':limit', max(1, $limit), PDO::PARAM_INT);
-        $stmt->bindValue(':offset', max(0, $offset), PDO::PARAM_INT);
-
+        $stmt = $this->prepareRecentStatement(
+            $usernameFilter,
+            $successFilter,
+            $actionFilter,
+            $since,
+            $gatewayIpFilter,
+            $limit,
+            $offset
+        );
         $stmt->execute();
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
         return is_array($rows) ? $rows : [];
+    }
+
+    /**
+     * @return Generator<int,array<string,mixed>>
+     */
+    public function iterateRecent(
+        ?string $usernameFilter,
+        ?bool $successFilter,
+        ?string $actionFilter,
+        ?DateTimeImmutable $since,
+        ?string $gatewayIpFilter,
+        int $limit = 200,
+        int $offset = 0
+    ): Generator {
+        $stmt = null;
+        $bufferedPrevious = null;
+        $bufferedChanged = false;
+
+        if (defined('PDO::MYSQL_ATTR_USE_BUFFERED_QUERY')) {
+            try {
+                $bufferedPrevious = $this->pdo->getAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY);
+                $this->pdo->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, false);
+                $bufferedChanged = true;
+            } catch (Throwable $e) {
+                $bufferedChanged = false;
+            }
+        }
+
+        try {
+            $stmt = $this->prepareRecentStatement(
+                $usernameFilter,
+                $successFilter,
+                $actionFilter,
+                $since,
+                $gatewayIpFilter,
+                $limit,
+                $offset
+            );
+            $stmt->execute();
+
+            while (($row = $stmt->fetch(PDO::FETCH_ASSOC)) !== false) {
+                yield $row;
+            }
+        } finally {
+            if ($stmt instanceof PDOStatement) {
+                $stmt->closeCursor();
+            }
+            if ($bufferedChanged) {
+                try {
+                    $this->pdo->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, (bool) $bufferedPrevious);
+                } catch (Throwable $e) {
+                }
+            }
+        }
     }
 
     public function countByFilters(
@@ -144,47 +161,15 @@ final class AuthLogRepository
         ?DateTimeImmutable $since,
         ?string $gatewayIpFilter
     ): int {
-        $conditions = [];
-        $params = [];
-
-        if ($usernameFilter !== null && $usernameFilter !== '') {
-            $conditions[] = '(requested_username LIKE :username OR resolved_username LIKE :username)';
-            $params[':username'] = '%' . $usernameFilter . '%';
-        }
-
-        if ($successFilter !== null) {
-            $conditions[] = 'success = :success';
-            $params[':success'] = $successFilter ? 1 : 0;
-        }
-
-        if ($actionFilter !== null && $actionFilter !== '') {
-            $conditions[] = 'action LIKE :action';
-            $params[':action'] = '%' . $actionFilter . '%';
-        }
-
-        if ($since !== null) {
-            $conditions[] = 'occurred_at >= :since';
-            $params[':since'] = $since->format('Y-m-d H:i:s');
-        }
-
-        if ($gatewayIpFilter !== null && $gatewayIpFilter !== '') {
-            $conditions[] = 'gateway_ip LIKE :gateway_ip';
-            $params[':gateway_ip'] = '%' . $gatewayIpFilter . '%';
-        }
+        $filterParts = $this->buildFilterParts($usernameFilter, $successFilter, $actionFilter, $since, $gatewayIpFilter);
 
         $sql = 'SELECT COUNT(*) AS cnt FROM auth_logs';
-        if ($conditions !== []) {
-            $sql .= ' WHERE ' . implode(' AND ', $conditions);
+        if ($filterParts['conditions'] !== []) {
+            $sql .= ' WHERE ' . implode(' AND ', $filterParts['conditions']);
         }
 
         $stmt = $this->pdo->prepare($sql);
-        foreach ($params as $key => $value) {
-            if ($key === ':success') {
-                $stmt->bindValue($key, (int) $value, PDO::PARAM_INT);
-            } else {
-                $stmt->bindValue($key, $value);
-            }
-        }
+        $this->bindFilterParams($stmt, $filterParts['params']);
 
         $stmt->execute();
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -203,6 +188,87 @@ final class AuthLogRepository
             return $stmt->rowCount();
         } catch (Throwable $e) {
             return 0;
+        }
+    }
+
+    private function prepareRecentStatement(
+        ?string $usernameFilter,
+        ?bool $successFilter,
+        ?string $actionFilter,
+        ?DateTimeImmutable $since,
+        ?string $gatewayIpFilter,
+        int $limit,
+        int $offset
+    ): PDOStatement {
+        $filterParts = $this->buildFilterParts($usernameFilter, $successFilter, $actionFilter, $since, $gatewayIpFilter);
+        $sql = 'SELECT id, requested_username, resolved_username, user_id, action, path, ip_address, gateway_ip, status_code, success, reason, details, occurred_at '
+             . 'FROM auth_logs';
+
+        if ($filterParts['conditions'] !== []) {
+            $sql .= ' WHERE ' . implode(' AND ', $filterParts['conditions']);
+        }
+
+        $sql .= ' ORDER BY occurred_at DESC LIMIT :limit OFFSET :offset';
+
+        $stmt = $this->pdo->prepare($sql);
+        $this->bindFilterParams($stmt, $filterParts['params']);
+        $stmt->bindValue(':limit', max(1, $limit), PDO::PARAM_INT);
+        $stmt->bindValue(':offset', max(0, $offset), PDO::PARAM_INT);
+        return $stmt;
+    }
+
+    /**
+     * @return array{conditions:array<int,string>,params:array<string,int|string>}
+     */
+    private function buildFilterParts(
+        ?string $usernameFilter,
+        ?bool $successFilter,
+        ?string $actionFilter,
+        ?DateTimeImmutable $since,
+        ?string $gatewayIpFilter
+    ): array {
+        $conditions = [];
+        $params = [];
+
+        if ($usernameFilter !== null && $usernameFilter !== '') {
+            $conditions[] = '(requested_username LIKE :username OR resolved_username LIKE :username)';
+            $params[':username'] = '%' . $usernameFilter . '%';
+        }
+
+        if ($successFilter !== null) {
+            $conditions[] = 'success = :success';
+            $params[':success'] = $successFilter ? 1 : 0;
+        }
+
+        if ($actionFilter !== null && $actionFilter !== '') {
+            $conditions[] = 'action LIKE :action';
+            $params[':action'] = '%' . $actionFilter . '%';
+        }
+
+        if ($since !== null) {
+            $conditions[] = 'occurred_at >= :since';
+            $params[':since'] = $since->format('Y-m-d H:i:s');
+        }
+
+        if ($gatewayIpFilter !== null && $gatewayIpFilter !== '') {
+            $conditions[] = 'gateway_ip LIKE :gateway_ip';
+            $params[':gateway_ip'] = '%' . $gatewayIpFilter . '%';
+        }
+
+        return ['conditions' => $conditions, 'params' => $params];
+    }
+
+    /**
+     * @param array<string,int|string> $params
+     */
+    private function bindFilterParams(PDOStatement $stmt, array $params): void
+    {
+        foreach ($params as $key => $value) {
+            if ($key === ':success') {
+                $stmt->bindValue($key, (int) $value, PDO::PARAM_INT);
+            } else {
+                $stmt->bindValue($key, $value);
+            }
         }
     }
 

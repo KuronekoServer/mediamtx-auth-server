@@ -29,6 +29,18 @@ return [
         'content_security_policy' => "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;",
         'max_payload_bytes' => 102400,
     ],
+    'redis' => [
+        'enabled' => false,
+        'host' => '127.0.0.1',
+        'port' => 6379,
+        'timeout' => 0.2,
+        'database' => 0,
+        'username' => '',
+        'password' => '',
+        'prefix' => 'mediamtx_auth:',
+        'auth_cache_ttl' => 10,
+        'key_secret' => 'change-this-random-secret',
+    ],
     'logging' => [
         'level' => 'info',
     ],

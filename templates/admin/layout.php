@@ -37,6 +37,7 @@ declare(strict_types=1);
             <a class="nav-link<?= $navActive === 'mediamtx' ? ' active' : '' ?>" href="index.php">MediaMTX ユーザー</a>
             <a class="nav-link<?= $navActive === 'admins' ? ' active' : '' ?>" href="admins.php">管理者アカウント</a>
             <a class="nav-link<?= $navActive === 'logs' ? ' active' : '' ?>" href="logs.php">認証ログ</a>
+            <a class="nav-link<?= $navActive === 'redis' ? ' active' : '' ?>" href="redis.php">Redis 確認</a>
         </div>
     </nav>
 <?php endif; ?>

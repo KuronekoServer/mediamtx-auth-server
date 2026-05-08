@@ -15,6 +15,8 @@ $bootstrap = require __DIR__ . '/../../bootstrap.php';
 $security = $bootstrap['security'];
 /** @var MediamtxAuth\Support\Logger $logger */
 $logger = $bootstrap['logger'];
+/** @var MediamtxAuth\Support\RedisAuthCache $authCache */
+$authCache = $bootstrap['auth_cache'];
 /** @var PDO $db */
 $db = $bootstrap['db'];
 
@@ -36,7 +38,7 @@ $userRepo = new MediamtxUserRepository($db);
 $ipRepo = new MediamtxAllowedIpRepository($db);
 $permissionRepo = new MediamtxPermissionRepository($db);
 $publishDeniedIpRepo = new MediamtxPublishDeniedIpRepository($db);
-$dashboard = new AdminDashboardService($userRepo, $ipRepo, $permissionRepo, $publishDeniedIpRepo, $logger);
+$dashboard = new AdminDashboardService($userRepo, $ipRepo, $permissionRepo, $publishDeniedIpRepo, $logger, $authCache);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {

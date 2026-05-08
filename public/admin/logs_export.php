@@ -76,7 +76,7 @@ switch ($periodFilter) {
 }
 
 $logRepository = new AuthLogRepository($db);
-$logs = $logRepository->findRecent(
+$logs = $logRepository->iterateRecent(
     $usernameFilter !== '' ? $usernameFilter : null,
     $successFilter,
     $actionFilter !== '' ? $actionFilter : null,
@@ -117,6 +117,7 @@ $headerRow = [
 fputcsv($fp, $headerRow, ',', '"', '');
 
 $hostCache = [];
+$writtenRows = 0;
 
 foreach ($logs as $log) {
     $gatewayIpRaw = (string) ($log['gateway_ip'] ?? '');
@@ -153,6 +154,11 @@ foreach ($logs as $log) {
         is_string($details) ? $details : '',
     ];
     fputcsv($fp, $row, ',', '"', '');
+
+    ++$writtenRows;
+    if (($writtenRows % 500) === 0) {
+        fflush($fp);
+    }
 }
 
 fclose($fp);

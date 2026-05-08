@@ -14,6 +14,8 @@ $bootstrap = require __DIR__ . '/../bootstrap.php';
 $security = $bootstrap['security'];
 /** @var MediamtxAuth\Support\Logger $logger */
 $logger = $bootstrap['logger'];
+/** @var MediamtxAuth\Support\RedisAuthCache $authCache */
+$authCache = $bootstrap['auth_cache'];
 /** @var PDO $db */
 $db = $bootstrap['db'];
 
@@ -107,7 +109,8 @@ $service = new MediamtxAuthService(
     new MediamtxPermissionRepository($db),
     new MediamtxPublishDeniedIpRepository($db),
     $authLogRepository,
-    $logger
+    $logger,
+    $authCache
 );
 
 try {

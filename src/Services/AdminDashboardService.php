@@ -8,6 +8,7 @@ use MediamtxAuth\Repositories\MediamtxPermissionRepository;
 use MediamtxAuth\Repositories\MediamtxPublishDeniedIpRepository;
 use MediamtxAuth\Repositories\MediamtxUserRepository;
 use MediamtxAuth\Support\Logger;
+use MediamtxAuth\Support\RedisAuthCache;
 
 final class AdminDashboardService
 {
@@ -18,19 +19,22 @@ final class AdminDashboardService
     private MediamtxPermissionRepository $permissions;
     private MediamtxPublishDeniedIpRepository $publishDeniedIps;
     private Logger $logger;
+    private ?RedisAuthCache $authCache;
 
     public function __construct(
         MediamtxUserRepository $users,
         MediamtxAllowedIpRepository $ips,
         MediamtxPermissionRepository $permissions,
         MediamtxPublishDeniedIpRepository $publishDeniedIps,
-        Logger $logger
+        Logger $logger,
+        ?RedisAuthCache $authCache = null
     ) {
         $this->users = $users;
         $this->ips = $ips;
         $this->permissions = $permissions;
         $this->publishDeniedIps = $publishDeniedIps;
         $this->logger = $logger;
+        $this->authCache = $authCache;
     }
 
     /**
@@ -53,7 +57,8 @@ final class AdminDashboardService
 
         $this->ips->replace($userId, $validation['ips']);
         $this->permissions->replace($userId, $validation['permissions']);
-    $this->publishDeniedIps->replace($userId, $validation['publishDeniedIps']);
+        $this->publishDeniedIps->replace($userId, $validation['publishDeniedIps']);
+        $this->authCache?->invalidate();
 
         $this->logger->info('MediaMTX ユーザーを作成しました', ['username' => $validation['username']]);
         return ['ok' => true, 'messages' => ['ユーザーを作成しました。'], 'userId' => $userId];
@@ -80,7 +85,8 @@ final class AdminDashboardService
 
         $this->ips->replace($userId, $validation['ips']);
         $this->permissions->replace($userId, $validation['permissions']);
-    $this->publishDeniedIps->replace($userId, $validation['publishDeniedIps']);
+        $this->publishDeniedIps->replace($userId, $validation['publishDeniedIps']);
+        $this->authCache?->invalidate();
 
         $this->logger->info('MediaMTX ユーザーを更新しました', ['username' => $validation['username'], 'id' => $userId]);
         return ['ok' => true, 'messages' => ['ユーザーを更新しました。'], 'userId' => $userId];
@@ -92,6 +98,7 @@ final class AdminDashboardService
     public function deleteUser(int $userId, string $username): array
     {
         $this->users->delete($userId);
+        $this->authCache?->invalidate();
         $this->logger->info('MediaMTX ユーザーを削除しました', ['username' => $username, 'id' => $userId]);
         return ['ok' => true, 'messages' => ['ユーザーを削除しました。'], 'userId' => $userId];
     }

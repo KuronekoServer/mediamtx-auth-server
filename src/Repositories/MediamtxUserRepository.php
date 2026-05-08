@@ -54,6 +54,16 @@ final class MediamtxUserRepository
         return $stmt->fetchAll() ?: [];
     }
 
+    /**
+     * @return array<string,mixed>|null
+     */
+    public function findFirstAnonymousActive(): ?array
+    {
+        $stmt = $this->pdo->query('SELECT * FROM mediamtx_users WHERE allow_anonymous = 1 AND is_active = 1 ORDER BY id ASC LIMIT 1');
+        $row = $stmt->fetch();
+        return $row !== false ? $row : null;
+    }
+
     public function create(string $username, string $passwordHash, bool $allowAnonymous, bool $isActive): int
     {
         $stmt = $this->pdo->prepare('INSERT INTO mediamtx_users (username, password_hash, allow_anonymous, is_active) VALUES (:username, :password_hash, :allow_anonymous, :is_active)');

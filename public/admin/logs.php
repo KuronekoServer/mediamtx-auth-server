@@ -157,7 +157,7 @@ ob_start();
 ?>
 <div class="card">
     <h2>認証ログ</h2>
-    <p>MediaMTX からの認証リクエスト履歴を最新 200 件まで表示します。</p>
+    <p>MediaMTX からの認証リクエスト履歴をページごとに表示します。</p>
     <form method="get" class="filters" autocomplete="off">
         <input type="hidden" name="page" value="1">
         <div class="filters__field">

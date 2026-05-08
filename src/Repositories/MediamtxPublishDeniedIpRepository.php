@@ -24,6 +24,13 @@ final class MediamtxPublishDeniedIpRepository
         return array_map(static fn(array $row) => (string) $row['ip_address'], $stmt->fetchAll() ?: []);
     }
 
+    public function isDeniedForUser(int $userId, string $ip): bool
+    {
+        $stmt = $this->pdo->prepare('SELECT 1 FROM mediamtx_publish_denied_ips WHERE user_id = :user_id AND ip_address = :ip LIMIT 1');
+        $stmt->execute(['user_id' => $userId, 'ip' => $ip]);
+        return $stmt->fetch() !== false;
+    }
+
     /**
      * @param array<int,string> $ips
      */

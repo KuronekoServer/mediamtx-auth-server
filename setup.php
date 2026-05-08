@@ -7,8 +7,6 @@ use MediamtxAuth\Database\SchemaManager;
 use MediamtxAuth\Repositories\AdminUserRepository;
 use MediamtxAuth\Security\Security;
 use MediamtxAuth\Support\Logger;
-use RuntimeException;
-use Throwable;
 
 $context = 'setup';
 require __DIR__ . '/src/Autoloader.php';
@@ -193,6 +191,12 @@ function buildConfigFile(string $host, int $port, string $name, string $user, st
     $userExport = var_export($user, true);
     $passExport = var_export($pass, true);
     $requireHttpsExport = $requireHttps ? 'true' : 'false';
+    try {
+        $redisKeySecret = bin2hex(random_bytes(32));
+    } catch (Throwable $e) {
+        $redisKeySecret = hash('sha256', uniqid('mediamtx-auth', true));
+    }
+    $redisKeySecretExport = var_export($redisKeySecret, true);
 
     return <<<PHP
 <?php
@@ -223,6 +227,18 @@ return [
         'allowed_admin_origins' => [],
         'content_security_policy' => "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;",
         'max_payload_bytes' => 102400,
+    ],
+    'redis' => [
+        'enabled' => false,
+        'host' => '127.0.0.1',
+        'port' => 6379,
+        'timeout' => 0.2,
+        'database' => 0,
+        'username' => '',
+        'password' => '',
+        'prefix' => 'mediamtx_auth:',
+        'auth_cache_ttl' => 10,
+        'key_secret' => {$redisKeySecretExport},
     ],
     'logging' => [
         'level' => 'info',

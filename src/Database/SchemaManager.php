@@ -34,7 +34,8 @@ final class SchemaManager
                 allow_anonymous TINYINT(1) NOT NULL DEFAULT 0,
                 is_active TINYINT(1) NOT NULL DEFAULT 1,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                INDEX idx_mediamtx_users_anonymous_active (allow_anonymous, is_active, id)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
         );
 
@@ -44,7 +45,8 @@ final class SchemaManager
                 user_id INT UNSIGNED NOT NULL,
                 ip_address VARCHAR(45) NOT NULL,
                 CONSTRAINT fk_user_ips_user FOREIGN KEY (user_id) REFERENCES mediamtx_users(id) ON DELETE CASCADE,
-                INDEX idx_user_ips_user_id (user_id)
+                INDEX idx_user_ips_user_id (user_id),
+                INDEX idx_user_ips_user_ip (user_id, ip_address)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
         );
 
@@ -54,7 +56,8 @@ final class SchemaManager
                 user_id INT UNSIGNED NOT NULL,
                 ip_address VARCHAR(45) NOT NULL,
                 CONSTRAINT fk_publish_denied_ips_user FOREIGN KEY (user_id) REFERENCES mediamtx_users(id) ON DELETE CASCADE,
-                INDEX idx_publish_denied_ips_user_id (user_id)
+                INDEX idx_publish_denied_ips_user_id (user_id),
+                INDEX idx_publish_denied_ips_user_ip (user_id, ip_address)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
         );
 
@@ -66,7 +69,9 @@ final class SchemaManager
                 path VARCHAR(255) NOT NULL,
                 is_regex TINYINT(1) NOT NULL DEFAULT 0,
                 CONSTRAINT fk_permissions_user FOREIGN KEY (user_id) REFERENCES mediamtx_users(id) ON DELETE CASCADE,
-                INDEX idx_permissions_user_id (user_id)
+                INDEX idx_permissions_user_id (user_id),
+                INDEX idx_permissions_user_action_path_regex (user_id, action, path, is_regex),
+                INDEX idx_permissions_action_regex_path_user (action, is_regex, path, user_id)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
         );
         
@@ -99,10 +104,29 @@ final class SchemaManager
             // ignore duplicate column errors
         }
 
+        self::ensureIndex($pdo, 'auth_logs', 'idx_auth_logs_gateway_ip', 'CREATE INDEX idx_auth_logs_gateway_ip ON auth_logs (gateway_ip)');
+        self::ensureIndex($pdo, 'mediamtx_users', 'idx_mediamtx_users_anonymous_active', 'CREATE INDEX idx_mediamtx_users_anonymous_active ON mediamtx_users (allow_anonymous, is_active, id)');
+        self::ensureIndex($pdo, 'mediamtx_user_ips', 'idx_user_ips_user_ip', 'CREATE INDEX idx_user_ips_user_ip ON mediamtx_user_ips (user_id, ip_address)');
+        self::ensureIndex($pdo, 'mediamtx_publish_denied_ips', 'idx_publish_denied_ips_user_ip', 'CREATE INDEX idx_publish_denied_ips_user_ip ON mediamtx_publish_denied_ips (user_id, ip_address)');
+        self::ensureIndex($pdo, 'mediamtx_permissions', 'idx_permissions_user_action_path_regex', 'CREATE INDEX idx_permissions_user_action_path_regex ON mediamtx_permissions (user_id, action, path, is_regex)');
+        self::ensureIndex($pdo, 'mediamtx_permissions', 'idx_permissions_action_regex_path_user', 'CREATE INDEX idx_permissions_action_regex_path_user ON mediamtx_permissions (action, is_regex, path, user_id)');
+    }
+
+    private static function ensureIndex(PDO $pdo, string $tableName, string $indexName, string $createSql): void
+    {
+        $stmt = $pdo->prepare(
+            'SELECT 1 FROM information_schema.statistics '
+            . 'WHERE table_schema = DATABASE() AND table_name = :table_name AND index_name = :index_name LIMIT 1'
+        );
+        $stmt->execute(['table_name' => $tableName, 'index_name' => $indexName]);
+        if ($stmt->fetchColumn() !== false) {
+            return;
+        }
+
         try {
-            $pdo->exec('CREATE INDEX idx_auth_logs_gateway_ip ON auth_logs (gateway_ip)');
+            $pdo->exec($createSql);
         } catch (PDOException $e) {
-            // ignore duplicate index errors
+            // ignore duplicate index errors from concurrent requests
         }
     }
 }

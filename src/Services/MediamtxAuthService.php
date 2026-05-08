@@ -9,6 +9,7 @@ use MediamtxAuth\Repositories\MediamtxPermissionRepository;
 use MediamtxAuth\Repositories\MediamtxPublishDeniedIpRepository;
 use MediamtxAuth\Repositories\MediamtxUserRepository;
 use MediamtxAuth\Support\Logger;
+use MediamtxAuth\Support\RedisAuthCache;
 
 final class MediamtxAuthService
 {
@@ -18,6 +19,7 @@ final class MediamtxAuthService
     private MediamtxPublishDeniedIpRepository $publishDeniedIps;
     private AuthLogRepository $authLogs;
     private Logger $logger;
+    private ?RedisAuthCache $authCache;
 
     public function __construct(
         MediamtxUserRepository $users,
@@ -25,7 +27,8 @@ final class MediamtxAuthService
         MediamtxPermissionRepository $permissions,
         MediamtxPublishDeniedIpRepository $publishDeniedIps,
         AuthLogRepository $authLogs,
-        Logger $logger
+        Logger $logger,
+        ?RedisAuthCache $authCache = null
     ) {
         $this->users = $users;
         $this->ips = $ips;
@@ -33,6 +36,7 @@ final class MediamtxAuthService
         $this->publishDeniedIps = $publishDeniedIps;
         $this->authLogs = $authLogs;
         $this->logger = $logger;
+        $this->authCache = $authCache;
     }
 
     /**
@@ -71,19 +75,25 @@ final class MediamtxAuthService
 
         $ip = filter_var($ipRaw, FILTER_VALIDATE_IP) ?: $ipRaw;
 
+        $cachedUser = $this->authCache?->getSuccess($username, $password, $ip, $action, $path);
+        if ($cachedUser !== null) {
+            $this->recordAttempt($username, $cachedUser, $action, $path, $ip, true, 200, 'success', $gatewayIp);
+            $this->logger->debug('MediaMTX 認証: Redis キャッシュヒット', [
+                'username' => $cachedUser['username'],
+                'action' => $action,
+                'path' => $path,
+                'ip' => $ip,
+            ]);
+            return ['ok' => true, 'status' => 200, 'message' => 'ok'];
+        }
+
         $userRow = $this->users->findByUsername($username);
         if (!$this->isUsableUser($userRow)) {
             $userRow = null;
         }
 
         if ($userRow === null && ($username === '' || strtolower($username) === 'any')) {
-            $candidates = $this->users->findAnonymousActive();
-            foreach ($candidates as $candidate) {
-                if ($this->isUsableUser($candidate)) {
-                    $userRow = $candidate;
-                    break;
-                }
-            }
+            $userRow = $this->users->findFirstAnonymousActive();
         }
 
         if ($userRow === null) {
@@ -128,6 +138,7 @@ final class MediamtxAuthService
         }
 
         $this->recordAttempt($username, $userRow, $action, $path, $ip, true, 200, 'success', $gatewayIp);
+        $this->authCache?->putSuccess($username, $password, $ip, $action, $path, $userRow);
         $this->logger->info('MediaMTX 認証: 成功', [
             'username' => $userRow['username'] ?? '',
             'action' => $action,
@@ -181,11 +192,7 @@ final class MediamtxAuthService
      */
     private function isIpAllowed(array $user, string $ip): bool
     {
-        $ips = $this->ips->listByUser((int) $user['id']);
-        if ($ips === []) {
-            return true;
-        }
-        return in_array($ip, $ips, true);
+        return $this->ips->allowsForUser((int) $user['id'], $ip);
     }
 
     /**
@@ -197,12 +204,7 @@ final class MediamtxAuthService
             return false;
         }
 
-        $ips = $this->publishDeniedIps->listByUser((int) $user['id']);
-        if ($ips === []) {
-            return false;
-        }
-
-        return in_array($ip, $ips, true);
+        return $this->publishDeniedIps->isDeniedForUser((int) $user['id'], $ip);
     }
 
     /**
@@ -214,44 +216,13 @@ final class MediamtxAuthService
         
         // 匿名ユーザーの場合、他の専用ユーザーのストリームキーをチェック
         if ($isAnonymous) {
-            // 全ての非匿名ユーザーのパーミッションを取得
-            $allPermissions = $this->permissions->listAll();
-            
-            foreach ($allPermissions as $permission) {
-                // 匿名ユーザー以外のパーミッションをチェック
-                if ($permission['action'] !== $action) {
-                    continue;
-                }
-                
-                // このパーミッションを持つユーザーを取得
-                $permissionUser = $this->users->findById((int) $permission['user_id']);
-                if ($permissionUser === null) {
-                    continue;
-                }
-                
-                // 匿名ユーザーのパーミッションはスキップ
-                if (((int) ($permissionUser['allow_anonymous'] ?? 0)) === 1) {
-                    continue;
-                }
-                
-                // 専用ユーザーが持つパスかチェック
-                $permPath = $permission['path'];
-                if ($permPath === '') {
-                    continue; // ワイルドカードは除外
-                }
-                
-                $matches = false;
-                if ($permission['is_regex']) {
-                    $pattern = $this->buildRegex($permPath);
-                    if ($pattern !== null && preg_match($pattern, $path) === 1) {
-                        $matches = true;
-                    }
-                } elseif ($permPath === $path) {
-                    $matches = true;
-                }
-                
-                // 専用ユーザーのパスにマッチした場合、匿名ユーザーはアクセス不可
-                if ($matches) {
+            if ($this->permissions->hasNonAnonymousExactPathByAction($action, $path)) {
+                return false;
+            }
+
+            foreach ($this->permissions->iterateNonAnonymousRegexPathsByAction($action) as $permission) {
+                $pattern = $this->buildRegex($permission['path']);
+                if ($pattern !== null && preg_match($pattern, $path) === 1) {
                     return false;
                 }
             }
@@ -265,24 +236,15 @@ final class MediamtxAuthService
      */
     private function isPermissionAllowed(array $user, string $action, string $path): bool
     {
-        $permissions = $this->permissions->listByUser((int) $user['id']);
-        if ($permissions === []) {
-            return false;
+        $userId = (int) $user['id'];
+
+        if ($this->permissions->hasDirectPermissionForUserAndAction($userId, $action, $path)) {
+            return true;
         }
-        foreach ($permissions as $permission) {
-            if ($permission['action'] !== $action) {
-                continue;
-            }
-            $permPath = $permission['path'];
-            if ($permPath === '') {
-                return true;
-            }
-            if ($permission['is_regex']) {
-                $pattern = $this->buildRegex($permPath);
-                if ($pattern !== null && preg_match($pattern, $path) === 1) {
-                    return true;
-                }
-            } elseif ($permPath === $path) {
+
+        foreach ($this->permissions->iterateRegexByUserAndAction($userId, $action) as $permission) {
+            $pattern = $this->buildRegex($permission['path']);
+            if ($pattern !== null && preg_match($pattern, $path) === 1) {
                 return true;
             }
         }

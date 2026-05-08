@@ -24,6 +24,19 @@ final class MediamtxAllowedIpRepository
         return array_map(static fn(array $row) => (string) $row['ip_address'], $stmt->fetchAll() ?: []);
     }
 
+    public function allowsForUser(int $userId, string $ip): bool
+    {
+        $stmtMatch = $this->pdo->prepare('SELECT 1 FROM mediamtx_user_ips WHERE user_id = :user_id AND ip_address = :ip LIMIT 1');
+        $stmtMatch->execute(['user_id' => $userId, 'ip' => $ip]);
+        if ($stmtMatch->fetch() !== false) {
+            return true;
+        }
+
+        $stmtAny = $this->pdo->prepare('SELECT 1 FROM mediamtx_user_ips WHERE user_id = :user_id LIMIT 1');
+        $stmtAny->execute(['user_id' => $userId]);
+        return $stmtAny->fetch() === false;
+    }
+
     public function replace(int $userId, array $ips): void
     {
         $this->pdo->beginTransaction();

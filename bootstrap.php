@@ -6,6 +6,7 @@ use MediamtxAuth\Database\Database;
 use MediamtxAuth\Database\SchemaManager;
 use MediamtxAuth\Security\Security;
 use MediamtxAuth\Support\Logger;
+use MediamtxAuth\Support\RedisAuthCache;
 
 require __DIR__ . '/src/Autoloader.php';
 Autoloader::register();
@@ -31,11 +32,16 @@ $security->applyHttpHeaders();
 $security->runRequestGuards();
 
 $db = Database::getInstance($config['db'], $logger);
-SchemaManager::migrate($db);
+if ($context !== 'api') {
+    SchemaManager::migrate($db);
+}
+
+$authCache = RedisAuthCache::fromConfig($config, $logger);
 
 return [
     'config' => $config,
     'db' => $db,
     'security' => $security,
     'logger' => $logger,
+    'auth_cache' => $authCache,
 ];

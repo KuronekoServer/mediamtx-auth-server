@@ -99,6 +99,12 @@ Apache で運用する場合は `mod_rewrite` と `mod_headers` を有効化し�
 - `mediamtx_permissions` : アクション・パス権限 (正規表現対応)
 - `auth_logs` : MediaMTX 認証リクエストの監査ログ
 
+## Redis 認証キャッシュ
+
+Redis を利用できる場合は、`config.php` の `redis.enabled` を `true` にしてください。必要な Redis コマンドだけを送る小さなソケットクライアントを内蔵しているため、`phpredis` 拡張は不要です。MediaMTX 認証の成功結果だけを `redis.auth_cache_ttl` 秒間、最小限の値で Redis に保存します。失敗結果は保存しないため、ランダムな認証試行でキャッシュが増え続けにくく、管理画面でユーザーを作成・更新・削除した際はキャッシュバージョンを即時に無効化します。
+
+Redis を有効化した後は、管理画面の `public/admin/redis.php` でソケット利用可否、接続、PING 応答、一時キーの読み書きを確認できます。
+
 ## ディレクトリ構成
 
 ```
