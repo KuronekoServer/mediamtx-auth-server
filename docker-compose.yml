@@ -15,7 +15,7 @@ services:
     restart: unless-stopped
 
   db:
-    image: mysql:8.4
+    image: mysql:9.7
     environment:
       MYSQL_ROOT_PASSWORD: rootpassword
       MYSQL_DATABASE: mediamtx_auth
