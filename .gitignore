@@ -9,6 +9,6 @@ public/uploads/
 .vscode/
 
 # Go build output
-auth-server
-auth-server.exe
+/auth-server
+/auth-server.exe
 

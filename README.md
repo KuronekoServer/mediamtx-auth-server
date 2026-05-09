@@ -1,46 +1,84 @@
-# MediaMTX Auth Server (PHP + MariaDB)
+# MediaMTX Auth Server (Go + MySQL)
 
-A hardened HTTP authentication server and administration dashboard for [MediaMTX](https://github.com/bluenviron/mediamtx), built for shared hosting environments that provide PHP and MariaDB. MediaMTX forwards authentication requests to this server via the HTTP hooks interface.
+A hardened HTTP authentication server and administration dashboard for [MediaMTX](https://github.com/bluenviron/mediamtx). Implemented as a single Go binary backed by MySQL. MediaMTX forwards authentication requests to this server via the HTTP hooks interface.
 
 ## Features
 
 - ✅ **Separate authentication domains** for MediaMTX clients and dashboard administrators
-- ✅ **MariaDB-backed** user, IP allowlist, publish denylist, and permission management
+- ✅ **MySQL-backed** user, IP allowlist, publish denylist, and permission management
 - ✅ **Browser dashboard** to create/update/delete MediaMTX credentials
 - ✅ **Built-in auth log viewer** with filtering, pagination, CSV export, and pruning tools
 - ✅ **CSRF/session protection** and strict HTTP security headers on every request
-- ✅ Step-by-step **`setup.php` installer** for rental/shared servers
+- ✅ **TOTP (RFC 6238) two-factor authentication** for admin accounts
+- ✅ **Optional Redis auth cache** for high-throughput environments
+- ✅ Docker / docker compose ready
+- ✅ Configurable via `config.yaml` **or** environment variables (`.env`)
 - ✅ Compatible with MediaMTX `authMethod: http`
 
 ## Requirements
 
-- PHP 8.1 or newer with the following extensions enabled:
-  - `pdo_mysql`
-  - `mbstring`
-  - `openssl` (recommended for secure randomness)
-- MariaDB 10.5+ (or MySQL 8+) with an account that can create tables
-- Web server capable of running PHP (Apache, nginx + PHP-FPM, etc.)
+**Docker (recommended)**
+- Docker Engine 24+
+- Docker Compose V2
 
-## Quick start
+**Binary only**
+- Go 1.25+
+- MySQL 8.0+
+- Redis 7+ (optional)
 
-1. **Upload the repository** to your hosting space.
-2. Visit [`setup.php`](setup.php) from your browser.
-   - Enter the MariaDB connection parameters supplied by your host.
-   - Provide an initial administrator username/password (min 12 characters).
-   - The script will create `config.php`, build the schema, and insert the admin user.
-3. Log in to `public/admin/login.php` with the admin credentials and create MediaMTX users.
-4. Point MediaMTX to the new endpoint:
+## Quick start (Docker)
+
+```bash
+# 1. Prepare the configuration
+cp .env.example .env
+```
+
+Edit `.env` and set at minimum:
+
+| Variable | Description |
+|---|---|
+| `APP_DB_PASS` | MySQL password (also update `MYSQL_PASSWORD` in `docker-compose.yml`) |
+| `APP_SESSION_SECRET` | Random string, 32+ bytes |
+| `APP_REDIS_KEY_SECRET` | Random string, 32+ bytes |
+
+```bash
+# 2. Start the stack
+docker compose up -d
+
+# 3. Open the admin dashboard (first run: no users yet — create an admin first)
+open http://localhost:8080/admin/
+```
+
+> Database migrations run automatically on startup. After the first boot, create an admin account from the dashboard.
+
+## Running the binary directly
+
+```bash
+# Build
+go build -o auth-server ./cmd/auth-server/
+
+# Start with a config file
+cp config.example.yaml config.yaml
+# edit config.yaml
+./auth-server -config config.yaml
+
+# Start with environment variables only (no config.yaml needed)
+export APP_DB_HOST=127.0.0.1 APP_DB_PASS=secret APP_SESSION_SECRET=...
+./auth-server
+```
+
+## MediaMTX configuration
+
+After the server is running, add the following to your MediaMTX configuration:
 
 ```yaml
 authMethod: http
-authHTTPAddress: https://<your-domain>/public/auth.php
+authHTTPAddress: http://<your-host>:8080/auth
 ```
-
-> ℹ️ For manual configuration, copy `config.example.php` to `config.php` and edit the values. Then run `setup.php` to create the tables and admin user. After installation, restrict access to or remove `setup.php`.
 
 ## How MediaMTX integrates
 
-MediaMTX sends POST requests to `/public/auth.php` with a JSON body:
+MediaMTX sends `POST /auth` with a JSON body:
 
 ```json
 {
@@ -52,100 +90,117 @@ MediaMTX sends POST requests to `/public/auth.php` with a JSON body:
 }
 ```
 
-Responses:
-
-- `200 {"ok": true}` → allow the request
-- `401 {"ok": false, "message": "unauthorized"}` → invalid credentials
-- `403 {"ok": false, "message": "permission denied"}` → permission/IP rejection
-- Other 4xx/5xx codes signal rejected/failed processing
+| Status | Response | Meaning |
+|---|---|---|
+| `200` | `{"ok": true}` | Authenticated |
+| `401` | `{"ok": false, "message": "..."}` | Invalid credentials |
+| `403` | `{"ok": false, "message": "..."}` | Permission or IP denied |
 
 ## Admin dashboard
 
-Accessible at `public/admin/login.php`:
+Accessible at `http://<host>:8080/admin/`.
+
+All forms include CSRF token validation. HTTPS enforcement and session protection are also supported.
 
 - Create, update, or delete MediaMTX user accounts
-- Configure per-user IP allowlists (one IP per line, optional)
+- Configure per-user IP allowlists (one IP per line; empty = allow all)
 - Configure per-user publish deny IPs (one IP per line, optional)
 - Maintain per-user permission sets (`action,path`). Prefix the path with `~` to treat it as a regular expression.
-- Toggle anonymous login support (allows empty username/`any` without password)
-- Inspect paginated MediaMTX auth attempts, filter by user/status/action/time/server IP, export to CSV, and purge old entries
-
-All dashboard actions require valid CSRF tokens, HTTPS can be enforced, and sessions are fingerprinted to mitigate hijacking.
+- Toggle anonymous login (allows username `any` or empty password)
+- Manage admin accounts including password reset and **TOTP two-factor authentication**
+- Inspect paginated auth logs, filter by user/status/action/time/gateway IP, export to CSV, and purge old entries
+- Redis connection diagnostics
 
 ## Security posture
 
-Every entry point calls a shared `Security` guard chain that:
+Applied on every request:
 
-- Applies HSTS, CSP, X-Frame-Options, Referrer-Policy, and more
-- Enforces payload size limits and media types
-- Manages secure, HTTP-only, same-site cookies
-- Protects against CSRF, session fixation, and mixed-origin submissions
+- `Strict-Transport-Security`, `Content-Security-Policy`, `X-Frame-Options`, `Referrer-Policy`, and more
+- Request body size limit and `Content-Type` validation
+- HTTP-only / SameSite cookies and CSRF token validation
+- Admin passwords hashed with bcrypt (automatic rehash on cost change)
 
-For production, serve the dashboard strictly over HTTPS (`setup.php` provides a checkbox to enforce this).
+For production, place the server behind an HTTPS reverse proxy (nginx, Caddy, etc.) and set `APP_REQUIRE_HTTPS=true`.
 
-## Apache (.htaccess) hardening
+## Configuration reference
 
-The repository now ships with a root-level `.htaccess` tailored for shared Apache hosting. It provides:
+Settings are read from **`config.yaml`** and/or **environment variables**. Environment variables take precedence over YAML. Either source alone is sufficient.
 
-- Automatic 403 blocking of `setup.php` once `config.php` is present
-- Direct access denial for `src/`, `templates/`, `nodejs/`, and other non-public directories
-- Protection of configuration/doc files (`config.php`, `.env`, README, etc.) and disables directory listings
-- A rewrite shim that treats `public/` as the effective document root
-- Backup security headers (X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy)
+| Env variable | YAML key | Default | Description |
+|---|---|---|---|
+| `APP_ADDR` | `server.addr` | `:8080` | Listen address |
+| `APP_DB_HOST` | `db.host` | `127.0.0.1` | MySQL host |
+| `APP_DB_PORT` | `db.port` | `3306` | MySQL port |
+| `APP_DB_NAME` | `db.name` | — | Database name |
+| `APP_DB_USER` | `db.user` | — | MySQL user |
+| `APP_DB_PASS` | `db.pass` | — | MySQL password |
+| `APP_SESSION_SECRET` | `admin.session_secret` | — | Session signing key (32+ bytes) |
+| `APP_REQUIRE_HTTPS` | `admin.require_https` | `false` | Enforce HTTPS |
+| `APP_COOKIE_LIFETIME` | `admin.cookie_lifetime` | `7200` | Session lifetime in seconds |
+| `APP_OTP_ISSUER` | `admin.otp_issuer` | `MediaMTX Admin` | TOTP issuer name |
+| `APP_REDIS_ENABLED` | `redis.enabled` | `false` | Enable Redis cache |
+| `APP_REDIS_HOST` | `redis.host` | `127.0.0.1` | Redis host |
+| `APP_REDIS_PASSWORD` | `redis.password` | — | Redis password |
+| `APP_REDIS_AUTH_CACHE_TTL` | `redis.auth_cache_ttl` | `10` | Cache TTL in seconds |
+| `APP_REDIS_KEY_SECRET` | `redis.key_secret` | — | HMAC secret for cache keys |
+| `APP_LOG_LEVEL` | `logging.level` | `error` | `debug`/`info`/`warn`/`error` |
 
-Enable `mod_rewrite` and `mod_headers` on Apache to activate these rules. If you ever need to rerun the installer, temporarily rename `config.php` or comment out the `setup.php` block inside `.htaccess` before visiting the script.
+See [`.env.example`](.env.example) and [`config.example.yaml`](config.example.yaml) for the full list.
 
 ## Database schema
 
-Tables created in MariaDB:
+Migrations run automatically at startup. No manual setup is required.
 
-- `admin_users` — dashboard accounts (bcrypt password hashes)
-- `mediamtx_users` — MediaMTX principals
-- `mediamtx_user_ips` — optional allowlist entries
-- `mediamtx_publish_denied_ips` — optional publish-only denylist entries
-- `mediamtx_permissions` — action/path rules (with regex toggle)
-- `auth_logs` — audit trail of MediaMTX authentication attempts
+| Table | Contents |
+|---|---|
+| `admin_users` | Admin accounts (bcrypt hash, TOTP secret) |
+| `mediamtx_users` | MediaMTX user principals |
+| `mediamtx_user_ips` | IP allowlist entries |
+| `mediamtx_publish_denied_ips` | Publish-only denylist entries |
+| `mediamtx_permissions` | Action/path permission rules (regex supported) |
+| `auth_logs` | Audit trail of MediaMTX auth requests |
 
 ## Redis auth cache
 
-If Redis is available, set `redis.enabled` to `true` in `config.php`. The PHP implementation uses a small built-in Redis socket client for the few commands it needs, so `phpredis` is not required. Successful MediaMTX auth decisions are cached for `redis.auth_cache_ttl` seconds using compact Redis values; failed attempts are not cached, so hostile random credentials cannot grow the cache aggressively. User edits in the admin dashboard invalidate the cache version immediately.
+Set `APP_REDIS_ENABLED=true` to cache successful auth decisions for `APP_REDIS_AUTH_CACHE_TTL` seconds.
 
-After enabling Redis, open `public/admin/redis.php` from the dashboard to verify the socket client, connection, PING response, and temporary key read/write checks.
+- Failed decisions are never cached, so brute-force attempts cannot bloat the cache
+- User edits in the admin dashboard immediately invalidate the affected cache entries
+- Cache keys are `HMAC-SHA256(key_secret, username+password+ip+action+path)` — plaintext passwords are never stored in Redis
+- Use the **Redis** page in the admin dashboard to verify the connection, PING, and read/write health
 
 ## Project layout
 
 ```
-bootstrap.php            # shared bootstrap (config, logger, security)
-config.example.php        # sample configuration
+Dockerfile
+docker-compose.yml
+.env.example              # environment variable template
+config.example.yaml       # YAML configuration template
+cmd/
+  auth-server/
+    main.go               # entry point
+internal/
+  auth/                   # MediaMTX auth logic & handler
+  admin/                  # dashboard services, handlers, middleware
+  cache/                  # Redis cache
+  config/                 # configuration loader
+  db/                     # MySQL connection & migrations
+  repository/             # DB access layer
+  security/               # TOTP
+  support/                # logger
 public/
-  auth.php                # MediaMTX HTTP auth endpoint
-  admin/                  # dashboard controllers & assets
-setup.php                 # guided installer
-src/
-  Database/               # PDO wrapper & schema manager
-  Repositories/           # DB access layers
-  Security/               # request guards & CSRF helpers
-  Services/               # domain services (auth/dashboard)
-templates/                # dashboard layouts
-nodejs/                   # legacy Node.js reference implementation
-```
-
-## Legacy Node.js implementation
-
-The original Node.js auth server is preserved under `nodejs/`. To use it instead:
-
-```cmd
-cd nodejs
-npm install
-npm start
+  assets/                 # CSS / JavaScript
+templates/
+  admin/                  # HTML templates
 ```
 
 ## Troubleshooting
 
-- **500 internal error:** Inspect your PHP error log; most failures are logged with timestamps.
-- **Too many successful auth log lines:** Set `logging.level` to `error` in `config.php` to suppress INFO/WARN/DEBUG and keep error-only output.
-- **Unable to write `config.php`:** Confirm the web server has write permission to the project directory, or create the file manually from `config.example.php`.
-- **MediaMTX rejects requests:** Use the dashboard to verify the action/path combination, IP allowlist, and publish denylist.
+- **`config.yaml not found` on startup**: Omit the `-config` flag or point it to a non-existent path — the server will fall back to defaults + environment variables.
+- **Database connection fails**: Check `APP_DB_HOST` / `APP_DB_PASS`. With Docker, run `docker compose logs db` to inspect the healthcheck.
+- **Too many log lines**: Set `APP_LOG_LEVEL=error` to suppress INFO/WARN/DEBUG output.
+- **MediaMTX rejects requests**: Use the dashboard to review action/path permissions, IP allowlists, and publish denylists.
+- **Cannot log in to the admin dashboard**: No admin account may exist yet. The `/admin/admins` page is accessible without a session on first run — use it to create the first account.
 
 ## License
 
