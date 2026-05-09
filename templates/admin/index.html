@@ -101,6 +101,6 @@
 <div class="form-group">
     <label>パーミッション（1行1件、形式: <code>action</code> または <code>action,パス</code> または <code>action,~正規表現</code>）</label>
     <p class="text-muted">使用可能なアクション: {{range $i, $a := .AllowedActions}}{{if $i}}, {{end}}<code>{{$a}}</code>{{end}}</p>
-    <textarea name="permissions" class="form-control" rows="6" placeholder="publish,live/stream&#10;read,~live/.*">{{.SelectedPerms}}</textarea>
+    <textarea name="permissions_raw" class="form-control" rows="6" placeholder="publish,live/stream&#10;read,~live/.*">{{.SelectedPerms}}</textarea>
 </div>
 {{end}}
