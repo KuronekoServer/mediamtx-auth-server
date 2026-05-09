@@ -32,7 +32,7 @@ services:
 
   # Redis は任意です。使用する場合は APP_REDIS_ENABLED=true に設定してください。
   redis:
-    image: redis:7-alpine
+    image: redis:8-alpine
     volumes:
       - redis_data:/data
     restart: unless-stopped
