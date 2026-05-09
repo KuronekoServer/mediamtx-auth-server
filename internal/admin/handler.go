@@ -501,6 +501,7 @@ func (h *Handler) handleLogsGet(w http.ResponseWriter, r *http.Request) {
 	resultFilter := q.Get("result")
 	periodFilter := q.Get("period")
 	actionFilter := strings.TrimSpace(q.Get("action"))
+	pathFilter := strings.TrimSpace(q.Get("path"))
 	serverIPFilter := strings.TrimSpace(q.Get("server_ip"))
 	pageStr := q.Get("page")
 
@@ -528,6 +529,7 @@ func (h *Handler) handleLogsGet(w http.ResponseWriter, r *http.Request) {
 	filter := repository.LogFilter{
 		Username:  usernameFilter,
 		Action:    actionFilter,
+		Path:      pathFilter,
 		GatewayIP: serverIPFilter,
 	}
 	switch resultFilter {
@@ -575,6 +577,7 @@ func (h *Handler) handleLogsGet(w http.ResponseWriter, r *http.Request) {
 			"result":    resultFilter,
 			"period":    periodFilter,
 			"action":    actionFilter,
+			"path":      pathFilter,
 			"server_ip": serverIPFilter,
 		},
 		"Page":         page,
@@ -624,6 +627,7 @@ func (h *Handler) handleLogsExport(w http.ResponseWriter, r *http.Request) {
 	resultFilter := q.Get("result")
 	periodFilter := q.Get("period")
 	actionFilter := strings.TrimSpace(q.Get("action"))
+	pathFilter := strings.TrimSpace(q.Get("path"))
 	serverIPFilter := strings.TrimSpace(q.Get("server_ip"))
 	limitStr := q.Get("limit")
 	limit, _ := strconv.Atoi(limitStr)
@@ -637,6 +641,7 @@ func (h *Handler) handleLogsExport(w http.ResponseWriter, r *http.Request) {
 	filter := repository.LogFilter{
 		Username:  usernameFilter,
 		Action:    actionFilter,
+		Path:      pathFilter,
 		GatewayIP: serverIPFilter,
 	}
 	switch resultFilter {

@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"time"
 
 	"github.com/KuronekoServer/mediamtx-auth-server/internal/admin"
 	"github.com/KuronekoServer/mediamtx-auth-server/internal/auth"
@@ -121,6 +122,20 @@ func main() {
 	})
 
 	logger.Info("サーバーを起動します", "addr", cfg.Server.Addr)
+
+	// 30 日超過の認証ログを毎日自動削除
+	go func() {
+		for {
+			threshold := time.Now().AddDate(0, 0, -30)
+			if n, err := authLogRepo.PruneOlderThan(threshold); err != nil {
+				logger.Error("自動ログ削除失敗", "error", err.Error())
+			} else if n > 0 {
+				logger.Info("古い認証ログを自動削除しました", "count", n)
+			}
+			time.Sleep(24 * time.Hour)
+		}
+	}()
+
 	if err := http.ListenAndServe(cfg.Server.Addr, r); err != nil {
 		logger.Error("サーバーが停止しました", "error", err.Error())
 		os.Exit(1)

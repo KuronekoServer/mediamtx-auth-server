@@ -90,6 +90,7 @@ type LogFilter struct {
 	Username  string
 	Success   *bool
 	Action    string
+	Path      string
 	Since     *time.Time
 	GatewayIP string
 }
@@ -154,6 +155,10 @@ func buildFilterConditions(filter LogFilter) ([]string, []any) {
 	if filter.Action != "" {
 		conditions = append(conditions, "action LIKE ?")
 		args = append(args, "%"+filter.Action+"%")
+	}
+	if filter.Path != "" {
+		conditions = append(conditions, "path LIKE ?")
+		args = append(args, "%"+filter.Path+"%")
 	}
 	if filter.Since != nil {
 		conditions = append(conditions, "occurred_at >= ?")

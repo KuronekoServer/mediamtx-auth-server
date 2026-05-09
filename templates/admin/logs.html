@@ -11,6 +11,10 @@
                 <input type="text" name="username" class="form-control" value="{{index .Filter "username"}}">
             </div>
             <div class="form-group">
+                <label>ストリームキー（パス）</label>
+                <input type="text" name="path" class="form-control" placeholder="live/camera1" value="{{index .Filter "path"}}">
+            </div>
+            <div class="form-group">
                 <label>結果</label>
                 <select name="result" class="form-control">
                     <option value="all" {{if eq (index .Filter "result") "all"}}selected{{end}}>すべて</option>
@@ -41,7 +45,7 @@
         <div class="form-group">
             <button type="submit" class="button button-primary">絞り込む</button>
             <a class="button button-secondary" href="/admin/logs">リセット</a>
-            <a class="button button-secondary" href="/admin/logs/export?username={{index .Filter "username"}}&result={{index .Filter "result"}}&period={{index .Filter "period"}}&action={{index .Filter "action"}}&server_ip={{index .Filter "server_ip"}}">CSV エクスポート</a>
+            <a class="button button-secondary" href="/admin/logs/export?username={{index .Filter "username"}}&result={{index .Filter "result"}}&period={{index .Filter "period"}}&action={{index .Filter "action"}}&path={{index .Filter "path"}}&server_ip={{index .Filter "server_ip"}}">CSV エクスポート</a>
         </div>
     </form>
 </div>
@@ -83,10 +87,10 @@
     </div>
     <div class="pagination">
         {{if gt .Page 1}}
-        <a class="button button-secondary" href="/admin/logs?username={{index .Filter "username"}}&result={{index .Filter "result"}}&period={{index .Filter "period"}}&action={{index .Filter "action"}}&server_ip={{index .Filter "server_ip"}}&page={{dec .Page}}">← 前</a>
+        <a class="button button-secondary" href="/admin/logs?username={{index .Filter "username"}}&result={{index .Filter "result"}}&period={{index .Filter "period"}}&action={{index .Filter "action"}}&path={{index .Filter "path"}}&server_ip={{index .Filter "server_ip"}}&page={{dec .Page}}">← 前</a>
         {{end}}
         {{if lt .Page .TotalPages}}
-        <a class="button button-secondary" href="/admin/logs?username={{index .Filter "username"}}&result={{index .Filter "result"}}&period={{index .Filter "period"}}&action={{index .Filter "action"}}&server_ip={{index .Filter "server_ip"}}&page={{inc .Page}}">次 →</a>
+        <a class="button button-secondary" href="/admin/logs?username={{index .Filter "username"}}&result={{index .Filter "result"}}&period={{index .Filter "period"}}&action={{index .Filter "action"}}&path={{index .Filter "path"}}&server_ip={{index .Filter "server_ip"}}&page={{inc .Page}}">次 →</a>
         {{end}}
     </div>
     {{else}}
