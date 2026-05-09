@@ -1,0 +1,42 @@
+services:
+  app:
+    build: .
+    # config.yaml なしで環境変数のみで動作します（-config フラグ省略）
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env
+    environment:
+      APP_DB_HOST: db
+      APP_REDIS_HOST: redis
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: mediamtx_auth
+      MYSQL_USER: mediamtx
+      MYSQL_PASSWORD: change-me
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-umediamtx", "-pchange-me"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # Redis は任意です。使用する場合は APP_REDIS_ENABLED=true に設定してください。
+  redis:
+    image: redis:7-alpine
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+
+volumes:
+  db_data:
+  redis_data:

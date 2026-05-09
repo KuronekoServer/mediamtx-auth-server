@@ -1,7 +1,14 @@
+config.yaml
 config.php
+.env
 vendor/
 node_modules/
 nodejs/node_modules/
 public/uploads/
 .idea/
 .vscode/
+
+# Go build output
+auth-server
+auth-server.exe
+

@@ -1,0 +1,56 @@
+{{define "layout_head"}}
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.Title}}</title>
+    <link rel="stylesheet" href="/assets/admin.css">
+</head>
+<body>
+<header class="app-header">
+    <div class="container">
+        <h1>{{.Title}}</h1>
+        {{if .Username}}
+        <div class="user-info">
+            <span>ログイン中: {{.Username}}</span>
+            <form method="post" action="/admin/logout" style="display:inline">
+                <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+                <button type="submit" class="button">ログアウト</button>
+            </form>
+        </div>
+        {{end}}
+    </div>
+</header>
+{{if .Username}}
+<nav class="app-nav">
+    <div class="container app-nav__inner">
+        <a class="nav-link{{if eq .NavActive "mediamtx"}} active{{end}}" href="/admin/">MediaMTX ユーザー</a>
+        <a class="nav-link{{if eq .NavActive "admins"}} active{{end}}" href="/admin/admins">管理者アカウント</a>
+        <a class="nav-link{{if eq .NavActive "logs"}} active{{end}}" href="/admin/logs">認証ログ</a>
+        <a class="nav-link{{if eq .NavActive "redis"}} active{{end}}" href="/admin/redis">Redis 確認</a>
+    </div>
+</nav>
+{{end}}
+<main class="app-main container">
+{{end}}
+
+{{define "layout_flash"}}
+{{if .SuccessMessages}}
+<div class="alert alert-success">
+    <ul>{{range .SuccessMessages}}<li>{{.}}</li>{{end}}</ul>
+</div>
+{{end}}
+{{if .ErrorMessages}}
+<div class="alert alert-error">
+    <ul>{{range .ErrorMessages}}<li>{{.}}</li>{{end}}</ul>
+</div>
+{{end}}
+{{end}}
+
+{{define "layout_foot"}}
+</main>
+<script src="/assets/admin.js"></script>
+</body>
+</html>
+{{end}}

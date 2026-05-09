@@ -1,0 +1,38 @@
+server:
+  addr: ":8080"
+
+db:
+  host: 127.0.0.1
+  port: 3306
+  name: mediamtx_auth
+  user: mediamtx
+  pass: change-me
+  charset: utf8mb4
+
+admin:
+  session_name: mediamtx_admin
+  # 32バイト以上のランダム文字列を設定してください
+  session_secret: "change-this-random-secret-minimum-32bytes!!"
+  require_https: false
+  cookie_lifetime: 7200
+  otp_issuer: "MediaMTX Admin"
+
+security:
+  allowed_admin_origins: []
+  max_payload_bytes: 102400
+  content_security_policy: "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;"
+
+redis:
+  enabled: false
+  host: 127.0.0.1
+  port: 6379
+  timeout: 0.2
+  database: 0
+  username: ""
+  password: ""
+  prefix: "mediamtx_auth:"
+  auth_cache_ttl: 10
+  key_secret: "change-this-random-secret"
+
+logging:
+  level: error

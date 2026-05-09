@@ -1,0 +1,136 @@
+{{define "admins"}}
+{{template "layout_head" .}}
+{{template "layout_flash" .}}
+
+<div class="card">
+    <h2>管理者アカウント</h2>
+    {{if .Admins}}
+    <div class="table-responsive">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>ユーザー名</th>
+                    <th>OTP</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+            {{range .Admins}}
+                <tr class="{{if $.SelectedAdmin}}{{if eq $.SelectedAdmin.ID .ID}}selected{{end}}{{end}}">
+                    <td>{{.ID}}</td>
+                    <td>{{.Username}}</td>
+                    <td>{{if .OTPEnabled}}<span class="badge badge-success">有効</span>{{else}}<span class="badge badge-failure">無効</span>{{end}}</td>
+                    <td>
+                        <a class="button button-secondary button-sm" href="/admin/admins?admin={{.ID}}">設定</a>
+                    </td>
+                </tr>
+            {{end}}
+            </tbody>
+        </table>
+    </div>
+    {{else}}
+    <p class="text-muted">管理者アカウントが登録されていません。</p>
+    {{end}}
+</div>
+
+<div class="card">
+    <h2>新規管理者追加</h2>
+    <form method="post" action="/admin/admins">
+        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+        <input type="hidden" name="action" value="create_admin">
+        <div class="form-group">
+            <label>ユーザー名</label>
+            <input type="text" name="username" class="form-control" required>
+        </div>
+        <div class="form-group">
+            <label>パスワード</label>
+            <input type="password" name="password" class="form-control" required autocomplete="new-password">
+        </div>
+        <div class="form-group">
+            <label>パスワード（確認）</label>
+            <input type="password" name="password_confirm" class="form-control" required autocomplete="new-password">
+        </div>
+        <div class="form-group">
+            <button type="submit" class="button button-primary">管理者を作成</button>
+        </div>
+    </form>
+</div>
+
+{{if .SelectedAdmin}}
+<div class="card">
+    <h2>管理者設定: {{.SelectedAdmin.Username}}</h2>
+
+    <h3>パスワードリセット</h3>
+    <form method="post" action="/admin/admins">
+        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+        <input type="hidden" name="action" value="reset_password">
+        <input type="hidden" name="admin_id" value="{{.SelectedAdmin.ID}}">
+        <div class="form-group">
+            <label>新しいパスワード</label>
+            <input type="password" name="new_password" class="form-control" required autocomplete="new-password">
+        </div>
+        <div class="form-group">
+            <label>新しいパスワード（確認）</label>
+            <input type="password" name="new_password_confirm" class="form-control" required autocomplete="new-password">
+        </div>
+        <div class="form-group">
+            <button type="submit" class="button button-primary">パスワードをリセット</button>
+        </div>
+    </form>
+
+    <hr>
+    <h3>ワンタイムパスワード（TOTP）設定</h3>
+
+    {{if .PendingOTPSecret}}
+    <p>認証アプリ（Google Authenticator、Authy など）で以下の QR コードまたはシークレットを登録してください。</p>
+    <div class="form-group">
+        <label>OTP Auth URI</label>
+        <code class="break-all">{{.PendingOTPURI}}</code>
+    </div>
+    <div class="form-group">
+        <label>シークレット（手動入力用）</label>
+        <code>{{.PendingOTPSecret}}</code>
+    </div>
+    <form method="post" action="/admin/admins">
+        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+        <input type="hidden" name="action" value="confirm_otp">
+        <input type="hidden" name="admin_id" value="{{.SelectedAdmin.ID}}">
+        <div class="form-group">
+            <label>確認コード（6桁）</label>
+            <input type="text" name="otp_code" class="form-control" inputmode="numeric" pattern="[0-9]*" maxlength="6" required>
+        </div>
+        <div class="form-group">
+            <button type="submit" class="button button-primary">OTP を有効化</button>
+        </div>
+    </form>
+    <form method="post" action="/admin/admins" style="margin-top:8px">
+        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+        <input type="hidden" name="action" value="cancel_otp">
+        <input type="hidden" name="admin_id" value="{{.SelectedAdmin.ID}}">
+        <button type="submit" class="button button-secondary">キャンセル</button>
+    </form>
+
+    {{else if .SelectedAdmin.OTPEnabled}}
+    <p><span class="badge badge-success">OTP 有効</span> ワンタイムパスワードが設定されています。</p>
+    <form method="post" action="/admin/admins">
+        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+        <input type="hidden" name="action" value="disable_otp">
+        <input type="hidden" name="admin_id" value="{{.SelectedAdmin.ID}}">
+        <button type="submit" class="button button-danger" onclick="return confirm('OTP を無効化しますか？')">OTP を無効化</button>
+    </form>
+
+    {{else}}
+    <p><span class="badge badge-failure">OTP 無効</span> ワンタイムパスワードは設定されていません。</p>
+    <form method="post" action="/admin/admins">
+        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+        <input type="hidden" name="action" value="start_otp">
+        <input type="hidden" name="admin_id" value="{{.SelectedAdmin.ID}}">
+        <button type="submit" class="button button-primary">OTP を設定する</button>
+    </form>
+    {{end}}
+</div>
+{{end}}
+
+{{template "layout_foot" .}}
+{{end}}

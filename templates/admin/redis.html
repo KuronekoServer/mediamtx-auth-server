@@ -1,0 +1,54 @@
+{{define "redis"}}
+{{template "layout_head" .}}
+{{template "layout_flash" .}}
+
+<div class="card">
+    <h2>Redis 接続確認</h2>
+    <p>現在の <code>config.yaml</code> に基づいて Redis の接続、PING、一時キーの読み書きを確認します。</p>
+    <div class="actions" style="margin-bottom:16px">
+        <a class="button button-secondary" href="/admin/redis">再確認</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table">
+            <thead>
+                <tr><th>項目</th><th>値</th></tr>
+            </thead>
+            <tbody>
+                <tr><td>Redis キャッシュ</td><td>{{if .Diag.Enabled}}有効{{else}}無効{{end}}</td></tr>
+                <tr><td>接続先</td><td>{{.Diag.Host}}:{{.Diag.Port}}</td></tr>
+                <tr><td>データベース</td><td>{{.Diag.Database}}</td></tr>
+                <tr><td>キー接頭辞</td><td><code>{{.Diag.Prefix}}</code></td></tr>
+                <tr><td>認証キャッシュ TTL</td><td>{{.Diag.AuthCacheTTL}} 秒</td></tr>
+                <tr><td>ユーザー名設定</td><td>{{if .Diag.UsernameConfigured}}あり{{else}}なし{{end}}</td></tr>
+                <tr><td>パスワード設定</td><td>{{if .Diag.PasswordConfigured}}あり{{else}}なし{{end}}</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card">
+    <h2>接続チェック結果</h2>
+    <div class="table-responsive">
+        <table class="table">
+            <thead>
+                <tr><th>チェック項目</th><th>結果</th></tr>
+            </thead>
+            <tbody>
+                <tr><td>Redis 接続</td><td>{{if .Diag.Connected}}<span class="badge badge-success">OK</span>{{else}}<span class="badge badge-failure">NG</span>{{end}}</td></tr>
+                <tr><td>Redis 認証</td><td>{{if .Diag.Authenticated}}<span class="badge badge-success">OK</span>{{else}}<span class="badge badge-failure">NG</span>{{end}}</td></tr>
+                <tr><td>DB 選択</td><td>{{if .Diag.DatabaseSelected}}<span class="badge badge-success">OK</span>{{else}}<span class="badge badge-failure">NG</span>{{end}}</td></tr>
+                <tr><td>PING 応答</td><td>{{if .Diag.PingOK}}<span class="badge badge-success">OK</span>{{else}}<span class="badge badge-failure">NG</span>{{end}}</td></tr>
+                <tr><td>一時キー書き込み/読み込み</td><td>{{if .Diag.WriteOK}}<span class="badge badge-success">OK</span>{{else}}<span class="badge badge-failure">NG</span>{{end}}</td></tr>
+                <tr><td>一時キー削除</td><td>{{if .Diag.DeleteOK}}<span class="badge badge-success">OK</span>{{else}}<span class="badge badge-failure">NG</span>{{end}}</td></tr>
+            </tbody>
+        </table>
+    </div>
+    {{if .Diag.Error}}
+    <div class="alert alert-error" style="margin-top:12px">
+        <p>エラー詳細: <code>{{.Diag.Error}}</code></p>
+    </div>
+    {{end}}
+</div>
+
+{{template "layout_foot" .}}
+{{end}}

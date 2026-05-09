@@ -1,0 +1,106 @@
+{{define "index"}}
+{{template "layout_head" .}}
+{{template "layout_flash" .}}
+
+<div class="card">
+    <h2>MediaMTX ユーザー</h2>
+    <div class="actions">
+        <a class="button button-primary" href="/admin/?new=1">新規ユーザー追加</a>
+    </div>
+    {{if .Users}}
+    <div class="table-responsive">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>ユーザー名</th>
+                    <th>匿名</th>
+                    <th>有効</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+            {{range .Users}}
+                <tr class="{{if $.SelectedUser}}{{if eq $.SelectedUser.ID .ID}}selected{{end}}{{end}}">
+                    <td>{{.ID}}</td>
+                    <td>{{.Username}}</td>
+                    <td>{{if .AllowAnonymous}}✓{{end}}</td>
+                    <td>{{if .IsActive}}✓{{end}}</td>
+                    <td>
+                        <a class="button button-secondary button-sm" href="/admin/?user={{.ID}}">編集</a>
+                        <form method="post" action="/admin/" style="display:inline" onsubmit="return confirm('ユーザー「{{.Username}}」を削除しますか？')">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="action" value="delete_user">
+                            <input type="hidden" name="user_id" value="{{.ID}}">
+                            <button type="submit" class="button button-danger button-sm">削除</button>
+                        </form>
+                    </td>
+                </tr>
+            {{end}}
+            </tbody>
+        </table>
+    </div>
+    {{else}}
+    <p class="text-muted">ユーザーが登録されていません。</p>
+    {{end}}
+</div>
+
+{{if .SelectedUser}}
+<div class="card">
+    <h2>ユーザー編集: {{.SelectedUser.Username}}</h2>
+    <form method="post" action="/admin/">
+        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+        <input type="hidden" name="action" value="update_user">
+        <input type="hidden" name="user_id" value="{{.SelectedUser.ID}}">
+        {{template "user_form" .}}
+        <div class="form-group">
+            <button type="submit" class="button button-primary">更新</button>
+        </div>
+    </form>
+</div>
+{{else}}
+<div class="card">
+    <h2>新規ユーザー追加</h2>
+    <form method="post" action="/admin/">
+        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+        <input type="hidden" name="action" value="create_user">
+        {{template "user_form" .}}
+        <div class="form-group">
+            <button type="submit" class="button button-primary">作成</button>
+        </div>
+    </form>
+</div>
+{{end}}
+
+{{template "layout_foot" .}}
+{{end}}
+
+{{define "user_form"}}
+<div class="form-group">
+    <label>ユーザー名</label>
+    <input type="text" name="username" class="form-control" value="{{if .SelectedUser}}{{.SelectedUser.Username}}{{end}}" {{if .SelectedUser}}readonly{{end}} required>
+</div>
+<div class="form-group">
+    <label>パスワード（変更する場合のみ入力）</label>
+    <input type="password" name="password" class="form-control" autocomplete="new-password">
+</div>
+<div class="form-group">
+    <label><input type="checkbox" name="allow_anonymous" value="1" {{if .SelectedUser}}{{if .SelectedUser.AllowAnonymous}}checked{{end}}{{end}}> 匿名アクセスを許可（ユーザー名なしでアクセス可）</label>
+</div>
+<div class="form-group">
+    <label><input type="checkbox" name="is_active" value="1" {{if .SelectedUser}}{{if .SelectedUser.IsActive}}checked{{end}}{{else}}checked{{end}}> 有効</label>
+</div>
+<div class="form-group">
+    <label>許可 IP アドレス（1行1件、空の場合はすべて許可）</label>
+    <textarea name="allowed_ips" class="form-control" rows="4" placeholder="192.168.1.0/24&#10;10.0.0.1">{{.SelectedIPs}}</textarea>
+</div>
+<div class="form-group">
+    <label>publish 拒否 IP アドレス（1行1件）</label>
+    <textarea name="publish_denied_ips" class="form-control" rows="4" placeholder="203.0.113.0/24">{{.SelectedDeniedIPs}}</textarea>
+</div>
+<div class="form-group">
+    <label>パーミッション（1行1件、形式: <code>action</code> または <code>action,パス</code> または <code>action,~正規表現</code>）</label>
+    <p class="text-muted">使用可能なアクション: {{range $i, $a := .AllowedActions}}{{if $i}}, {{end}}<code>{{$a}}</code>{{end}}</p>
+    <textarea name="permissions" class="form-control" rows="6" placeholder="publish,live/stream&#10;read,~live/.*">{{.SelectedPerms}}</textarea>
+</div>
+{{end}}
