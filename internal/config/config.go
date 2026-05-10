@@ -25,12 +25,18 @@ type ServerConfig struct {
 }
 
 type DBConfig struct {
-	Host    string `yaml:"host"`
-	Port    int    `yaml:"port"`
-	Name    string `yaml:"name"`
-	User    string `yaml:"user"`
-	Pass    string `yaml:"pass"`
-	Charset string `yaml:"charset"`
+	Host         string `yaml:"host"`
+	Port         int    `yaml:"port"`
+	Name         string `yaml:"name"`
+	User         string `yaml:"user"`
+	Pass         string `yaml:"pass"`
+	Charset      string `yaml:"charset"`
+	MaxOpenConns int    `yaml:"max_open_conns"`
+	MaxIdleConns int    `yaml:"max_idle_conns"`
+	// ConnMaxLifetimeSec: 0 = 無制限
+	ConnMaxLifetimeSec int `yaml:"conn_max_lifetime_sec"`
+	// ConnMaxIdleTimeSec: 0 = 無制限
+	ConnMaxIdleTimeSec int `yaml:"conn_max_idle_time_sec"`
 }
 
 type AdminConfig struct {
@@ -113,7 +119,26 @@ func applyEnvOverrides(cfg *Config) {
 	if v := os.Getenv("APP_DB_CHARSET"); v != "" {
 		cfg.DB.Charset = v
 	}
-
+	if v := os.Getenv("APP_DB_MAX_OPEN_CONNS"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			cfg.DB.MaxOpenConns = n
+		}
+	}
+	if v := os.Getenv("APP_DB_MAX_IDLE_CONNS"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			cfg.DB.MaxIdleConns = n
+		}
+	}
+	if v := os.Getenv("APP_DB_CONN_MAX_LIFETIME_SEC"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			cfg.DB.ConnMaxLifetimeSec = n
+		}
+	}
+	if v := os.Getenv("APP_DB_CONN_MAX_IDLE_TIME_SEC"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			cfg.DB.ConnMaxIdleTimeSec = n
+		}
+	}
 	if v := os.Getenv("APP_SESSION_NAME"); v != "" {
 		cfg.Admin.SessionName = v
 	}
@@ -197,6 +222,18 @@ func applyDefaults(cfg *Config) {
 	}
 	if cfg.DB.Charset == "" {
 		cfg.DB.Charset = "utf8mb4"
+	}
+	if cfg.DB.MaxOpenConns == 0 {
+		cfg.DB.MaxOpenConns = 25
+	}
+	if cfg.DB.MaxIdleConns == 0 {
+		cfg.DB.MaxIdleConns = 10
+	}
+	if cfg.DB.ConnMaxLifetimeSec == 0 {
+		cfg.DB.ConnMaxLifetimeSec = 300
+	}
+	if cfg.DB.ConnMaxIdleTimeSec == 0 {
+		cfg.DB.ConnMaxIdleTimeSec = 60
 	}
 	if cfg.Admin.SessionName == "" {
 		cfg.Admin.SessionName = "mediamtx_admin"

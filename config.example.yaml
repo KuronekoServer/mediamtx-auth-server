@@ -8,6 +8,12 @@ db:
   user: mediamtx
   pass: change-me
   charset: utf8mb4
+  # 接続プール設定（2000同時視聴を想定する場合は大きめに設定）
+  # MySQLの max_connections も同等以上に設定すること
+  max_open_conns: 25         # デフォルト: 25 (高負荷時は 50〜100 に増やす)
+  max_idle_conns: 10         # デフォルト: 10
+  conn_max_lifetime_sec: 300 # デフォルト: 300 (秒)
+  conn_max_idle_time_sec: 60 # デフォルト: 60 (秒)
 
 admin:
   session_name: mediamtx_admin

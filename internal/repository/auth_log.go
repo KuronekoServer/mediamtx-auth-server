@@ -50,8 +50,12 @@ func NewAuthLogRepository(db *sql.DB) *AuthLogRepository {
 	return &AuthLogRepository{db: db}
 }
 
-// Record は認証ログを挿入します。挿入失敗は無視します（認証フローを止めないため）。
+// Record は認証ログを非同期で挿入します。挿入失敗は無視します（認証フローを止めないため）。
 func (r *AuthLogRepository) Record(input AuthLogInput) {
+	go r.record(input)
+}
+
+func (r *AuthLogRepository) record(input AuthLogInput) {
 	detailsJSON := (*string)(nil)
 	if input.Details != nil {
 		b, err := json.Marshal(input.Details)
