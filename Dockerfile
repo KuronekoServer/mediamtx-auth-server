@@ -19,7 +19,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o auth-server 
 # ─────────────────────────────────────────────
 # 実行ステージ
 # ─────────────────────────────────────────────
-FROM alpine:3.21
+FROM alpine:3.24
 
 # タイムゾーン・CA 証明書
 RUN apk add --no-cache tzdata ca-certificates \
